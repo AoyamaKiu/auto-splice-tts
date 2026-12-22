@@ -1,0 +1,6 @@
+# Minimal runtime dependencies for Huozi TTS desktop app & REST API
+# (No torch / torchaudio / alignment models required for playback or synthesis)
+numpy>=1.24.0
+soundfile>=0.12.1
+pypinyin>=0.50.0
+pywebview>=5.0.0

@@ -1,0 +1,26 @@
+[project]
+name = "auto-splice-tts"
+version = "1.1.0"
+description = "Automatic speech-slicing movable-type Mandarin TTS toolkit with UVR5 preprocessing, forced alignment, desktop UI, open REST API, and community patch workflow."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "LicenseRef-MITNC-1.0" }
+authors = [
+    { name = "青山奇宇 (AoyamaKiu)" },
+]
+dependencies = [
+    "numpy>=1.26",
+    "soundfile>=0.12",
+    "pypinyin>=0.50",
+    "pywebview>=5.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/AoyamaKiu/auto-splice-tts"
+Repository = "https://github.com/AoyamaKiu/auto-splice-tts"
+License = "https://github.com/the-shop/mitnc"
+
+[project.optional-dependencies]
+preprocess = [
+    "audio-separator>=0.40",
+]

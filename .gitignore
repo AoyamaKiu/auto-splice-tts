@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.pytest_cache/
+.venv/
+venv/
+.cache/
+dist/
+build/
+
+# Large audio/video/voicepacks/intermediate artifacts
+work/
+output/
+voicepacks/
+docs/
+*.wav
+*.ogg
+*.flac
+*.mp3
+*.mp4
+*.mkv
+*.zip
+*.sfk
+*.onnx
+*.pth
+*.ckpt
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

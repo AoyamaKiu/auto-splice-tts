@@ -1,0 +1,3316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>活字印刷 · Huozi TTS</title>
+<style>
+  :root {
+    --bg: #F7F7F5;
+    --surface: #FFFFFF;
+    --surface-subtle: #F2F2EE;
+    --border: #E4E4DF;
+    --border-strong: #CECEC7;
+    --text: #1C1F23;
+    --text-secondary: #636A73;
+    --text-muted: #8B929B;
+    --accent: #2563EB;
+    --accent-hover: #1D4ED8;
+    --accent-soft: #EFF4FF;
+    --danger: #B91C1C;
+    --danger-soft: #FEF2F2;
+    --danger-border: #F2C9C9;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .num { font-variant-numeric: tabular-nums; }
+  .hidden { display: none !important; }
+
+  /* Header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1020px;
+    margin: 0 auto;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .brand-title {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .brand-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--border);
+  }
+  .pack-select {
+    font-family: var(--sans);
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 4px 9px;
+    max-width: 210px;
+    cursor: pointer;
+    outline: none;
+  }
+  .pack-select:focus { border-color: var(--accent); }
+  .pack-select:disabled { color: var(--text-muted); cursor: default; }
+
+  .meta-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .pack-brief {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .api-pill {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: border-color 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+  .api-pill:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+  .api-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #9CA3AF;
+  }
+  .api-dot.ok { background: #16A34A; }
+  .api-dot.err { background: #DC2626; }
+
+  /* Tabs bar inside topbar */
+  .tabs-bar {
+    max-width: 1020px;
+    margin: 0 auto;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .tab-btn {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 9px 12px 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: color 0.12s, border-color 0.12s;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .tab-count {
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid #C8DCFA;
+  }
+
+  /* Buttons */
+  .btn {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    padding: 7px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--bg);
+    border-color: var(--border-strong);
+  }
+  .btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+    padding: 8px 18px;
+    font-weight: 500;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+  .btn-sm {
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+  .btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-secondary);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--surface-subtle);
+    border-color: transparent;
+    color: var(--text);
+  }
+  .btn-danger-outline {
+    color: var(--danger);
+    border-color: var(--danger-border);
+    background: var(--surface);
+  }
+  .btn-danger-outline:hover:not(:disabled) {
+    background: var(--danger-soft);
+    border-color: #E2A8A8;
+  }
+  .btn-chip {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .btn-chip:hover:not(:disabled) {
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+  .btn-chip.active {
+    background: var(--accent-soft);
+    border-color: #B8D1FA;
+    color: var(--accent);
+  }
+  .btn-chip.danger-active {
+    background: var(--danger-soft);
+    border-color: var(--danger-border);
+    color: var(--danger);
+  }
+
+  /* Layout */
+  .container {
+    max-width: 1020px;
+    margin: 0 auto;
+    padding: 18px 20px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .view-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+  }
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .card-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .card-sub {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  /* Inputs */
+  .input-text, .input-select {
+    font-family: var(--sans);
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    outline: none;
+    transition: border-color 0.15s, background-color 0.15s;
+  }
+  .input-text:focus, .input-select:focus {
+    background: var(--surface);
+    border-color: var(--accent);
+  }
+  .input-mono {
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+
+  /* Empty state */
+  .empty-card {
+    text-align: center;
+    padding: 44px 24px;
+  }
+  .empty-title {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .empty-desc {
+    margin: 0 auto 20px;
+    max-width: 420px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  /* View 1: Synthesize */
+  textarea.text-input {
+    width: 100%;
+    min-height: 108px;
+    padding: 12px 14px;
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.15s, background-color 0.15s;
+  }
+  textarea.text-input:focus {
+    background: var(--surface);
+    border-color: var(--accent);
+  }
+  .syntax-hint {
+    margin-top: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    flex-wrap: wrap;
+  }
+  .syntax-hint code {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--text);
+  }
+
+  .controls-bar {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .controls-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .field-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .field-inline select {
+    font-family: var(--sans);
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 5px 8px;
+    cursor: pointer;
+    outline: none;
+  }
+  .field-inline select:focus { border-color: var(--accent); }
+  .check-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+  .check-inline input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    cursor: pointer;
+  }
+  .controls-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .gen-status {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .gen-status.err { color: var(--danger); }
+
+  details.advanced {
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  details.advanced summary {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  details.advanced summary::-webkit-details-marker { display: none; }
+  details.advanced summary::before {
+    content: "▸";
+    display: inline-block;
+    font-size: 11px;
+    transition: transform 0.15s;
+  }
+  details.advanced[open] summary::before { transform: rotate(90deg); }
+  details.advanced summary:hover { color: var(--text); }
+  .adv-grid {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px 20px;
+  }
+  .slider-field label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+  .slider-field input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    margin: 0;
+    cursor: pointer;
+  }
+  .adv-options {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  /* Waveform Player */
+  .player-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .play-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    flex-shrink: 0;
+    font-size: 12px;
+  }
+  .wave-wrap {
+    flex: 1;
+    min-width: 0;
+    height: 54px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    position: relative;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .wave-wrap canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .time-readout {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    min-width: 82px;
+    text-align: right;
+  }
+  .player-meta {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    flex-wrap: wrap;
+  }
+
+  /* Token badges & inspector */
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    border: 1px solid transparent;
+  }
+  .swatch.phrase { background: #F1ECFA; border-color: #C7B6E8; }
+  .swatch.exact_char { background: #E9F6EE; border-color: #AED9BE; }
+  .swatch.exact_tone { background: #ECF3FE; border-color: #B4CEF7; }
+  .swatch.fallback_base { background: #FCF6E3; border-color: #E5CE91; }
+  .swatch.fallback_fuzzy { background: #FDF1E8; border-color: #E8C0A3; }
+  .swatch.missing { background: #FDECEC; border-color: #E9B3B3; }
+
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .badge {
+    font-family: var(--sans);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 40px;
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: border-color 0.12s, box-shadow 0.12s;
+    background: var(--surface);
+    color: var(--text);
+  }
+  .badge:hover { border-color: var(--border-strong); }
+  .badge.selected {
+    box-shadow: 0 0 0 2px var(--accent);
+    border-color: var(--accent);
+  }
+  .badge.has-override .badge-char::after {
+    content: "·";
+    color: var(--accent);
+    margin-left: 2px;
+    font-weight: 700;
+  }
+  .badge-char {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .badge-py {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    line-height: 1.2;
+    opacity: 0.8;
+    margin-top: 2px;
+  }
+  .badge.phrase_tonal, .badge.phrase_toneless { background: #F4F0FC; border-color: #D7CBF0; color: #4D318A; }
+  .badge.exact_char { background: #EEF8F2; border-color: #C2E2CE; color: #1B5E3A; }
+  .badge.exact_tone { background: #EFF5FF; border-color: #C4D9FA; color: #1E48A3; }
+  .badge.fallback_base { background: #FEF8E8; border-color: #ECD79E; color: #7A5200; }
+  .badge.fallback_fuzzy { background: #FFF3EB; border-color: #EFCAB0; color: #8E3D14; }
+  .badge.missing { background: #FEF0F0; border-color: #EFC2C2; color: #962626; }
+
+  .inspector {
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .insp-details {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .insp-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-secondary);
+  }
+  .insp-item strong { color: var(--text); font-weight: 500; }
+  .insp-item code { font-family: var(--mono); font-size: 12px; color: var(--text); }
+  .insp-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* History list */
+  .history-list { display: flex; flex-direction: column; }
+  .history-row {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr) 64px 48px auto;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .history-row:first-child { padding-top: 2px; }
+  .history-row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .hist-time { font-size: 12px; color: var(--text-muted); }
+  .hist-text { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist-dur { font-size: 12px; color: var(--text-secondary); text-align: right; }
+  .hist-fmt {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    text-align: center;
+  }
+  .hist-ops { display: flex; align-items: center; gap: 4px; }
+
+  /* View 2: Library Editor (split layout) */
+  .editor-layout {
+    display: grid;
+    grid-template-columns: 310px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .clip-sidebar {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .search-row {
+    display: flex;
+    gap: 6px;
+  }
+  .search-row .input-text { flex: 1; min-width: 0; }
+  .filter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .clip-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 440px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+  }
+  .clip-row {
+    width: 100%;
+    text-align: left;
+    font-family: var(--sans);
+    background: var(--surface);
+    border: none;
+    border-bottom: 1px solid var(--border);
+    padding: 9px 11px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    transition: background-color 0.1s;
+  }
+  .clip-row:last-child { border-bottom: none; }
+  .clip-row:hover { background: var(--bg); }
+  .clip-row.active {
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .clip-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .clip-row-text {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .clip-row-dur {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .clip-row-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+  .clip-row-py {
+    font-family: var(--mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tag-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .mini-tag {
+    font-size: 10.5px;
+    line-height: 1.2;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-secondary);
+  }
+  .mini-tag.mod {
+    background: #EFF5FF;
+    border-color: #C4D9FA;
+    color: #1E48A3;
+  }
+  .mini-tag.dis {
+    background: #FEF0F0;
+    border-color: #EFC2C2;
+    color: #962626;
+  }
+  .mini-tag.cus {
+    background: #EEF8F2;
+    border-color: #C2E2CE;
+    color: #1B5E3A;
+  }
+  .pager-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .list-empty {
+    padding: 28px 12px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+
+  /* Editor Workspace */
+  .editor-workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .editor-empty {
+    padding: 56px 24px;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+  .editor-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .editor-clip-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .editor-clip-id {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  /* Reusable Canvas Trimmer */
+  .trimmer-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .trimmer-canvas-wrap {
+    width: 100%;
+    height: 112px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    touch-action: none;
+  }
+  .trimmer-canvas-wrap canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+  .trimmer-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .trimmer-btns {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Form blocks */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px 18px;
+  }
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .form-label {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .form-hint {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+  .preset-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  .action-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  /* View 3: Custom Upload & Patch Summary */
+  .upload-zone {
+    border: 1.5px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    padding: 24px 18px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+  }
+  .upload-zone:hover, .upload-zone.drag-hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .upload-zone-title {
+    margin: 0 0 4px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .upload-zone-sub {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .custom-editor-area {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .custom-list {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .custom-row {
+    display: grid;
+    grid-template-columns: minmax(70px, auto) minmax(0, 1fr) 74px 66px auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .custom-row:last-child { border-bottom: none; }
+  .custom-py {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .summary-stat {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+  }
+  .summary-val {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .summary-lbl {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .patch-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* Drag overlay */
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(247, 247, 245, 0.92);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .drop-overlay.active { display: flex; }
+  .drop-box {
+    max-width: 440px;
+    width: 100%;
+    padding: 40px 28px;
+    background: var(--surface);
+    border: 2px dashed var(--accent);
+    border-radius: 14px;
+    text-align: center;
+  }
+  .drop-box-title { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--text); }
+  .drop-box-sub { margin: 0; font-size: 13px; color: var(--text-secondary); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 120;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 9px 14px;
+    font-size: 13px;
+    box-shadow: 0 2px 8px rgba(28, 31, 35, 0.08);
+    opacity: 0;
+    transform: translateY(6px);
+    pointer-events: none;
+    transition: opacity 0.16s, transform 0.16s;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.err { border-color: var(--danger-border); color: var(--danger); }
+
+  @media (max-width: 820px) {
+    .editor-layout {
+      grid-template-columns: 1fr;
+    }
+    .clip-list {
+      max-height: 240px;
+    }
+  }
+  @media (max-width: 720px) {
+    .topbar-inner { padding: 10px 14px; }
+    .tabs-bar { padding: 0 14px; overflow-x: auto; }
+    .container { padding: 14px; }
+    .card { padding: 14px 16px; }
+    .history-row { grid-template-columns: 52px minmax(0, 1fr) auto; row-gap: 4px; }
+    .hist-dur, .hist-fmt { display: none; }
+    .custom-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-group">
+      <h1 class="brand-title">活字印刷 · Huozi TTS</h1>
+      <span class="brand-sep"></span>
+      <select id="packSelect" class="pack-select" aria-label="选择语音包" disabled>
+        <option value="">正在加载…</option>
+      </select>
+      <button type="button" class="btn btn-sm" id="btnImport">导入语音包 (.zip)</button>
+      <input type="file" id="packFileInput" accept=".zip,application/zip" class="hidden">
+    </div>
+    <div class="meta-group">
+      <span id="packBrief" class="pack-brief num"></span>
+      <button type="button" id="apiPill" class="api-pill num" title="点击复制本地接口地址，供脚本或 Agent 调用">
+        <span id="apiDot" class="api-dot"></span>
+        <span id="apiLabel">API</span>
+      </button>
+    </div>
+  </div>
+  <nav class="tabs-bar" role="tablist" aria-label="功能视图">
+    <button type="button" class="tab-btn active" role="tab" data-tab="synth" id="tabSynth">合成</button>
+    <button type="button" class="tab-btn" role="tab" data-tab="editor" id="tabEditor">词库微调</button>
+    <button type="button" class="tab-btn" role="tab" data-tab="patch" id="tabPatch">
+      新增与导出
+      <span id="patchTabBadge" class="tab-count num hidden">0</span>
+    </button>
+  </nav>
+</header>
+
+<main class="container">
+  <!-- Empty state when no voicepack exists -->
+  <section id="emptyState" class="card empty-card hidden">
+    <h2 class="empty-title">尚未加载语音包</h2>
+    <p class="empty-desc">将 <code>.huozi.zip</code> 或 <code>.zip</code> 语音包拖入此窗口，或点击下方按钮选择文件导入即可开始合成。</p>
+    <button type="button" class="btn btn-primary" id="btnEmptyImport">选择语音包 (.zip)</button>
+  </section>
+
+  <!-- ==================== VIEW 1: SYNTHESIZE ==================== -->
+  <div id="viewSynth" class="view-panel">
+    <section id="workspaceSection" class="card">
+      <textarea
+        id="textInput"
+        class="text-input"
+        placeholder="在此输入要合成的文本，支持中文、数字与英文单词…"
+        spellcheck="false"
+      ></textarea>
+      <div class="syntax-hint">
+        <span>手动语法：<code>[pin1]</code> 指定读音 · <code>/</code> 强制断句</span>
+        <span id="overrideHint" class="hidden">已微调 <strong id="overrideCount" class="num">0</strong> 处</span>
+      </div>
+
+      <div class="controls-bar">
+        <div class="controls-left">
+          <label class="field-inline">
+            词组模式
+            <select id="phraseMode">
+              <option value="tonal" selected>带调词组</option>
+              <option value="toneless">无调谐音</option>
+              <option value="off">纯单字</option>
+            </select>
+          </label>
+          <label class="field-inline">
+            风格
+            <select id="styleSelect">
+              <option value="expressive" selected>夸张</option>
+              <option value="balanced">平稳</option>
+            </select>
+          </label>
+          <label class="check-inline">
+            <input type="checkbox" id="fuzzyCheck" checked>
+            模糊音兜底
+          </label>
+        </div>
+        <div class="controls-right">
+          <span id="genStatus" class="gen-status num"></span>
+          <button type="button" id="btnGenerate" class="btn btn-primary">生成语音</button>
+        </div>
+      </div>
+
+      <details class="advanced">
+        <summary>高级调节</summary>
+        <div class="adv-grid">
+          <div class="slider-field">
+            <label><span>语速</span><span id="valSpeed" class="num">1.00×</span></label>
+            <input type="range" id="speedRange" min="0.6" max="1.4" step="0.05" value="1.0">
+          </div>
+          <div class="slider-field">
+            <label><span>字间距</span><span id="valGap" class="num">15 ms</span></label>
+            <input type="range" id="gapRange" min="0" max="80" step="5" value="15">
+          </div>
+          <div class="slider-field">
+            <label><span>交叉淡化</span><span id="valCrossfade" class="num">12 ms</span></label>
+            <input type="range" id="crossfadeRange" min="0" max="30" step="2" value="12">
+          </div>
+          <div class="slider-field">
+            <label><span>导出格式</span></label>
+            <select id="formatSelect" class="input-select" style="width:100%;">
+              <option value="wav" selected>WAV（无损）</option>
+              <option value="ogg">OGG（体积小）</option>
+            </select>
+          </div>
+        </div>
+        <div class="adv-options">
+          <label class="check-inline">
+            <input type="checkbox" id="preferCharCheck">
+            优先同字同调
+          </label>
+          <label class="check-inline">
+            <input type="checkbox" id="randomizeCheck" checked>
+            随机轮换
+          </label>
+        </div>
+      </details>
+    </section>
+
+    <!-- Waveform Player -->
+    <section id="playerCard" class="card hidden">
+      <div class="player-row">
+        <button type="button" id="btnPlay" class="btn btn-primary play-btn" aria-label="播放或暂停">▶</button>
+        <div class="wave-wrap" id="waveWrap" title="点击跳转播放位置">
+          <canvas id="waveCanvas"></canvas>
+        </div>
+        <div class="time-readout num">
+          <span id="curTime">0.00</span> / <span id="totTime">0.00</span>s
+        </div>
+        <button type="button" id="btnDownload" class="btn btn-sm">下载</button>
+      </div>
+      <div class="player-meta">
+        <span id="synthSummary" class="num"></span>
+        <span id="playerFormat" class="num"></span>
+      </div>
+      <audio id="audioEl" preload="auto"></audio>
+    </section>
+
+    <!-- Token Breakdown & Fine-tuning -->
+    <section id="tokensCard" class="card hidden">
+      <div class="card-header">
+        <h2 class="card-title">逐字与词组明细</h2>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch phrase"></i>词组</span>
+          <span class="legend-item"><i class="swatch exact_char"></i>同字</span>
+          <span class="legend-item"><i class="swatch exact_tone"></i>同音</span>
+          <span class="legend-item"><i class="swatch fallback_base"></i>无调</span>
+          <span class="legend-item"><i class="swatch fallback_fuzzy"></i>模糊</span>
+          <span class="legend-item"><i class="swatch missing"></i>缺失</span>
+        </div>
+      </div>
+      <div id="badgesWrap" class="badges"></div>
+      <div id="inspectorBar" class="inspector hidden">
+        <div class="insp-details" id="inspDetails"></div>
+        <div class="insp-actions">
+          <button type="button" id="btnSwapSlice" class="btn btn-sm">换一个切片</button>
+          <button type="button" id="btnSplitPhrase" class="btn btn-sm hidden">拆为单字</button>
+          <button type="button" id="btnJumpEditClip" class="btn btn-sm hidden">微调此切片 →</button>
+          <button type="button" id="btnResetOverrides" class="btn btn-sm btn-ghost">重置全部微调</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Session History -->
+    <section id="historyCard" class="card hidden">
+      <div class="card-header">
+        <h2 class="card-title">本次会话历史</h2>
+        <span class="card-sub num" id="historyCount">最近 10 条</span>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </div>
+
+  <!-- ==================== VIEW 2: LIBRARY EDITOR ==================== -->
+  <div id="viewEditor" class="view-panel hidden">
+    <div class="editor-layout">
+      <!-- Left: Search & Clip List -->
+      <aside class="card clip-sidebar">
+        <div class="search-row">
+          <input type="text" id="clipSearchInput" class="input-text" placeholder="搜索字词 / 拼音 / ID">
+          <button type="button" id="btnClipSearch" class="btn btn-sm">查找</button>
+        </div>
+        <div class="filter-row">
+          <select id="clipKindFilter" class="input-select" aria-label="切片类型">
+            <option value="all">全部类型</option>
+            <option value="char">单字</option>
+            <option value="phrase">词组</option>
+          </select>
+          <label class="check-inline" style="font-size:12px;">
+            <input type="checkbox" id="clipModifiedOnly">
+            仅看已修改
+          </label>
+        </div>
+        <div id="clipList" class="clip-list">
+          <div class="list-empty">正在加载词库…</div>
+        </div>
+        <div class="pager-row">
+          <span id="clipTotalLabel" class="num">共 0 条</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btnClipPrev" class="btn btn-sm" disabled>上一页</button>
+            <button type="button" id="btnClipNext" class="btn btn-sm" disabled>下一页</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right: Clip Editor Workspace -->
+      <section class="card">
+        <div id="editorEmpty" class="editor-empty">
+          从左侧列表选择一个切片，或在「合成」视图点击任意徽章后点「微调此切片 →」。
+        </div>
+        <div id="editorWorkspace" class="editor-workspace hidden">
+          <div class="editor-meta">
+            <div>
+              <h2 class="editor-clip-title">
+                <span id="edClipText">-</span>
+                <span id="edClipKindTag" class="mini-tag"></span>
+                <span id="edClipModTag" class="mini-tag mod hidden">已修改</span>
+                <span id="edClipDisTag" class="mini-tag dis hidden">已禁用</span>
+                <span id="edClipCusTag" class="mini-tag cus hidden">自定义</span>
+              </h2>
+              <div id="edClipId" class="editor-clip-id"></div>
+            </div>
+            <div id="edClipDurInfo" class="card-sub num"></div>
+          </div>
+
+          <!-- Waveform Trimmer -->
+          <div class="trimmer-box">
+            <div class="form-label">
+              <span>波形裁切（拖动左右手柄调整起止位置）</span>
+              <span id="edTrimReadout" class="num"></span>
+            </div>
+            <div class="trimmer-canvas-wrap" id="edTrimWrap">
+              <canvas id="edTrimCanvas"></canvas>
+            </div>
+            <div class="trimmer-footer">
+              <span id="edCtxReadout" class="num"></span>
+              <div class="trimmer-btns">
+                <button type="button" id="btnEdPlaySel" class="btn btn-sm">试听选中区间</button>
+                <button type="button" id="btnEdPlayCtx" class="btn btn-sm">试听完整上下文</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pinyin & Weight -->
+          <div class="form-grid">
+            <div class="form-field">
+              <label class="form-label" for="edPinyinInput">
+                <span>拼音映射</span>
+                <span id="edOrigPinyin" class="form-hint input-mono"></span>
+              </label>
+              <input type="text" id="edPinyinInput" class="input-text input-mono" placeholder="如 men5 或 da4 jia1">
+              <span class="form-hint" id="edPinyinHint">单字填带调拼音，词组用空格分隔。</span>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="edWeightRange">
+                <span>权重偏移</span>
+                <span id="edWeightVal" class="num">0.00</span>
+              </label>
+              <input type="range" id="edWeightRange" min="-0.5" max="0.5" step="0.05" value="0" style="width:100%;accent-color:var(--accent);margin:6px 0 4px;">
+              <div class="preset-row" id="edWeightPresets">
+                <button type="button" class="btn-chip" data-weight="0">普通 (0)</button>
+                <button type="button" class="btn-chip" data-weight="0.25">优先 (+0.25)</button>
+                <button type="button" class="btn-chip" data-weight="0.45">极高 (+0.45)</button>
+                <button type="button" class="btn-chip" id="btnEdDisable">禁用此片</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-footer">
+            <span id="edStatus" class="gen-status num"></span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btnEdReset" class="btn btn-sm btn-ghost">恢复默认</button>
+              <button type="button" id="btnEdSave" class="btn btn-primary btn-sm">保存修改</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW 3: CUSTOM & PATCH ==================== -->
+  <div id="viewPatch" class="view-panel hidden">
+    <!-- Card A: Add Custom Audio -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">新增自定义语音</h2>
+        <span class="card-sub">支持 WAV / OGG / FLAC / MP3，自动转为 44.1kHz 单声道</span>
+      </div>
+
+      <div id="customUploadZone" class="upload-zone" role="button" tabindex="0">
+        <p class="upload-zone-title" id="customUploadTitle">点击选择或拖入本地音频文件</p>
+        <p class="upload-zone-sub">上传后可拖拽截取有效发音区间，并指定字词与拼音加入当前语音包</p>
+        <input type="file" id="customFileInput" accept=".wav,.ogg,.flac,.mp3,audio/*" class="hidden">
+      </div>
+
+      <div id="customEditorArea" class="custom-editor-area hidden">
+        <div class="trimmer-box">
+          <div class="form-label">
+            <span id="customFileLabel">音频截取</span>
+            <span id="cusTrimReadout" class="num"></span>
+          </div>
+          <div class="trimmer-canvas-wrap" id="cusTrimWrap">
+            <canvas id="cusTrimCanvas"></canvas>
+          </div>
+          <div class="trimmer-footer">
+            <span id="cusDurLabel" class="num"></span>
+            <button type="button" id="btnCusPlaySel" class="btn btn-sm">试听截取片段</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-field">
+            <label class="form-label" for="cusTextInput"><span>显示字词</span></label>
+            <input type="text" id="cusTextInput" class="input-text" placeholder="如：你好 或 啊">
+            <span class="form-hint">失焦或停止输入后自动预填拼音。</span>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="cusPinyinInput"><span>拼音映射（空格分隔）</span></label>
+            <input type="text" id="cusPinyinInput" class="input-text input-mono" placeholder="如：ni3 hao3">
+            <span class="form-hint">支持单字或词组，可手动修正声调。</span>
+          </div>
+        </div>
+
+        <div class="form-field" style="max-width:420px;">
+          <label class="form-label" for="cusWeightRange">
+            <span>权重偏移</span>
+            <span id="cusWeightVal" class="num">+0.25</span>
+          </label>
+          <input type="range" id="cusWeightRange" min="-0.5" max="0.5" step="0.05" value="0.25" style="width:100%;accent-color:var(--accent);margin:4px 0;">
+          <div class="preset-row" id="cusWeightPresets">
+            <button type="button" class="btn-chip" data-weight="0">普通 (0)</button>
+            <button type="button" class="btn-chip active" data-weight="0.25">优先 (+0.25)</button>
+            <button type="button" class="btn-chip" data-weight="0.45">极高 (+0.45)</button>
+          </div>
+        </div>
+
+        <div class="action-footer">
+          <span id="cusStatus" class="gen-status num"></span>
+          <button type="button" id="btnCusCreate" class="btn btn-primary btn-sm">加入词库</button>
+        </div>
+      </div>
+
+      <div id="customListWrap" class="custom-list hidden">
+        <div class="card-header" style="margin-bottom:6px;">
+          <span class="card-title" style="font-size:13px;">已添加的自定义语音</span>
+          <span id="customListCount" class="card-sub num"></span>
+        </div>
+        <div id="customList"></div>
+      </div>
+    </section>
+
+    <!-- Card B: Patch Export & Import -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">修改补丁导出与导入</h2>
+        <span id="patchBaseLabel" class="card-sub"></span>
+      </div>
+      <div class="summary-grid">
+        <div class="summary-stat">
+          <div id="statTrims" class="summary-val num">0</div>
+          <div class="summary-lbl">裁切修改</div>
+        </div>
+        <div class="summary-stat">
+          <div id="statOverrides" class="summary-val num">0</div>
+          <div class="summary-lbl">拼音 / 权重</div>
+        </div>
+        <div class="summary-stat">
+          <div id="statDisabled" class="summary-val num">0</div>
+          <div class="summary-lbl">已禁用</div>
+        </div>
+        <div class="summary-stat">
+          <div id="statCustom" class="summary-val num">0</div>
+          <div class="summary-lbl">新增语音</div>
+        </div>
+      </div>
+      <div class="patch-actions">
+        <button type="button" id="btnExportPatch" class="btn btn-primary btn-sm">导出修改补丁 (.huozi-patch.zip)</button>
+        <button type="button" id="btnImportPatch" class="btn btn-sm">导入补丁包</button>
+        <input type="file" id="patchFileInput" accept=".zip" class="hidden">
+        <button type="button" id="btnClearAllPatch" class="btn btn-sm btn-danger-outline">清空全部修改</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- Hidden audio element for clip / custom auditioning -->
+<audio id="clipAudioEl" preload="none"></audio>
+
+<!-- Full-page drag & drop overlay -->
+<div id="dropOverlay" class="drop-overlay" aria-hidden="true">
+  <div class="drop-box">
+    <p class="drop-box-title" id="dropOverlayTitle">松开以导入文件</p>
+    <p class="drop-box-sub" id="dropOverlaySub">支持 .huozi.zip 语音包、.huozi-patch.zip 补丁包或本地音频文件</p>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const MAX_HISTORY = 10;
+  const CLIP_PAGE_SIZE = 40;
+  const MATCH_LABELS = {
+    phrase_tonal: "词组（带调）",
+    phrase_toneless: "词组（无调）",
+    exact_char: "同字同调",
+    exact_tone: "同音同调",
+    fallback_base: "无调兜底",
+    fallback_fuzzy: "模糊音兜底",
+    missing: "缺失"
+  };
+
+  const state = {
+    activeTab: "synth",
+    port: window.location.port || "8765",
+    packs: [],
+    activePackId: null,
+    // Synth view
+    tokens: [],
+    overrides: {},
+    selectedTokenIdx: null,
+    waveform: [],
+    currentBlob: null,
+    currentAudioBase64: "",
+    currentFormat: "wav",
+    currentDurationSec: 0,
+    currentText: "",
+    currentStats: null,
+    history: [],
+    busy: false,
+    importing: false,
+    rafId: null,
+    dragDepth: 0,
+    // Library editor view
+    clipItems: [],
+    clipTotal: 0,
+    clipOffset: 0,
+    selectedClip: null,
+    edDisabled: false,
+    edWaveform: { ctxStart: 0, ctxEnd: 1000, selStart: 0, selEnd: 1000, peaks: [] },
+    // Custom upload & patch view
+    customUpload: null, // { upload_id, filename, duration_ms, peaks, selStart, selEnd }
+    patchSummary: null,
+    cusPinyinTimer: null
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  const el = {
+    // Header & tabs
+    packSelect: $("packSelect"),
+    packBrief: $("packBrief"),
+    btnImport: $("btnImport"),
+    btnEmptyImport: $("btnEmptyImport"),
+    packFileInput: $("packFileInput"),
+    apiPill: $("apiPill"),
+    apiDot: $("apiDot"),
+    apiLabel: $("apiLabel"),
+    tabSynth: $("tabSynth"),
+    tabEditor: $("tabEditor"),
+    tabPatch: $("tabPatch"),
+    patchTabBadge: $("patchTabBadge"),
+    emptyState: $("emptyState"),
+    viewSynth: $("viewSynth"),
+    viewEditor: $("viewEditor"),
+    viewPatch: $("viewPatch"),
+    // Synth
+    textInput: $("textInput"),
+    overrideHint: $("overrideHint"),
+    overrideCount: $("overrideCount"),
+    phraseMode: $("phraseMode"),
+    styleSelect: $("styleSelect"),
+    fuzzyCheck: $("fuzzyCheck"),
+    btnGenerate: $("btnGenerate"),
+    genStatus: $("genStatus"),
+    speedRange: $("speedRange"),
+    gapRange: $("gapRange"),
+    crossfadeRange: $("crossfadeRange"),
+    valSpeed: $("valSpeed"),
+    valGap: $("valGap"),
+    valCrossfade: $("valCrossfade"),
+    formatSelect: $("formatSelect"),
+    preferCharCheck: $("preferCharCheck"),
+    randomizeCheck: $("randomizeCheck"),
+    playerCard: $("playerCard"),
+    btnPlay: $("btnPlay"),
+    waveWrap: $("waveWrap"),
+    waveCanvas: $("waveCanvas"),
+    curTime: $("curTime"),
+    totTime: $("totTime"),
+    btnDownload: $("btnDownload"),
+    synthSummary: $("synthSummary"),
+    playerFormat: $("playerFormat"),
+    audioEl: $("audioEl"),
+    tokensCard: $("tokensCard"),
+    badgesWrap: $("badgesWrap"),
+    inspectorBar: $("inspectorBar"),
+    inspDetails: $("inspDetails"),
+    btnSwapSlice: $("btnSwapSlice"),
+    btnSplitPhrase: $("btnSplitPhrase"),
+    btnJumpEditClip: $("btnJumpEditClip"),
+    btnResetOverrides: $("btnResetOverrides"),
+    historyCard: $("historyCard"),
+    historyList: $("historyList"),
+    historyCount: $("historyCount"),
+    // Editor
+    clipSearchInput: $("clipSearchInput"),
+    btnClipSearch: $("btnClipSearch"),
+    clipKindFilter: $("clipKindFilter"),
+    clipModifiedOnly: $("clipModifiedOnly"),
+    clipList: $("clipList"),
+    clipTotalLabel: $("clipTotalLabel"),
+    btnClipPrev: $("btnClipPrev"),
+    btnClipNext: $("btnClipNext"),
+    editorEmpty: $("editorEmpty"),
+    editorWorkspace: $("editorWorkspace"),
+    edClipText: $("edClipText"),
+    edClipKindTag: $("edClipKindTag"),
+    edClipModTag: $("edClipModTag"),
+    edClipDisTag: $("edClipDisTag"),
+    edClipCusTag: $("edClipCusTag"),
+    edClipId: $("edClipId"),
+    edClipDurInfo: $("edClipDurInfo"),
+    edTrimWrap: $("edTrimWrap"),
+    edTrimCanvas: $("edTrimCanvas"),
+    edTrimReadout: $("edTrimReadout"),
+    edCtxReadout: $("edCtxReadout"),
+    btnEdPlaySel: $("btnEdPlaySel"),
+    btnEdPlayCtx: $("btnEdPlayCtx"),
+    edPinyinInput: $("edPinyinInput"),
+    edOrigPinyin: $("edOrigPinyin"),
+    edPinyinHint: $("edPinyinHint"),
+    edWeightRange: $("edWeightRange"),
+    edWeightVal: $("edWeightVal"),
+    edWeightPresets: $("edWeightPresets"),
+    btnEdDisable: $("btnEdDisable"),
+    edStatus: $("edStatus"),
+    btnEdReset: $("btnEdReset"),
+    btnEdSave: $("btnEdSave"),
+    // Custom & Patch
+    customUploadZone: $("customUploadZone"),
+    customUploadTitle: $("customUploadTitle"),
+    customFileInput: $("customFileInput"),
+    customEditorArea: $("customEditorArea"),
+    customFileLabel: $("customFileLabel"),
+    cusTrimWrap: $("cusTrimWrap"),
+    cusTrimCanvas: $("cusTrimCanvas"),
+    cusTrimReadout: $("cusTrimReadout"),
+    cusDurLabel: $("cusDurLabel"),
+    btnCusPlaySel: $("btnCusPlaySel"),
+    cusTextInput: $("cusTextInput"),
+    cusPinyinInput: $("cusPinyinInput"),
+    cusWeightRange: $("cusWeightRange"),
+    cusWeightVal: $("cusWeightVal"),
+    cusWeightPresets: $("cusWeightPresets"),
+    cusStatus: $("cusStatus"),
+    btnCusCreate: $("btnCusCreate"),
+    customListWrap: $("customListWrap"),
+    customListCount: $("customListCount"),
+    customList: $("customList"),
+    patchBaseLabel: $("patchBaseLabel"),
+    statTrims: $("statTrims"),
+    statOverrides: $("statOverrides"),
+    statDisabled: $("statDisabled"),
+    statCustom: $("statCustom"),
+    btnExportPatch: $("btnExportPatch"),
+    btnImportPatch: $("btnImportPatch"),
+    patchFileInput: $("patchFileInput"),
+    btnClearAllPatch: $("btnClearAllPatch"),
+    // Shared
+    clipAudioEl: $("clipAudioEl"),
+    dropOverlay: $("dropOverlay"),
+    dropOverlayTitle: $("dropOverlayTitle"),
+    dropOverlaySub: $("dropOverlaySub"),
+    toast: $("toast")
+  };
+
+  let toastTimer = null;
+  function showToast(msg, isError = false) {
+    el.toast.textContent = msg;
+    el.toast.classList.toggle("err", isError);
+    el.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove("show"), 2600);
+  }
+
+  function formatNumber(n) {
+    const num = Number(n);
+    return Number.isFinite(num) ? num.toLocaleString("zh-CN") : "-";
+  }
+
+  function formatSigned(n) {
+    const v = Number(n) || 0;
+    return v > 0 ? `+${v.toFixed(2)}` : v.toFixed(2);
+  }
+
+  function formatTimeClock(date) {
+    const pad = (v) => String(v).padStart(2, "0");
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  }
+
+  function makeFilename(fmt) {
+    const d = new Date();
+    const pad = (v) => String(v).padStart(2, "0");
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    return `huozi_${stamp}.${fmt === "ogg" ? "ogg" : "wav"}`;
+  }
+
+  function base64ToBlob(b64, mime) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime || "audio/wav" });
+  }
+
+  function downloadBlob(blob, filename) {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function apiJson(path, options = {}) {
+    const res = await fetch(path, options);
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = null;
+    }
+    if (!res.ok || (data && data.ok === false)) {
+      const msg = (data && (data.error || data.message)) || `请求失败 (${res.status})`;
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  function playClipAudio(url) {
+    if (!url) return;
+    el.clipAudioEl.pause();
+    el.clipAudioEl.src = url;
+    el.clipAudioEl.currentTime = 0;
+    el.clipAudioEl.play().catch((err) => showToast(`试听失败：${err.message}`, true));
+  }
+
+  /* ==================== REUSABLE WAVEFORM TRIMMER ==================== */
+  function createWaveformTrimmer(wrapEl, canvasEl, getData, onChange) {
+    const padX = 12;
+    let dragging = null; // "left" | "right" | null
+
+    function getMetrics() {
+      const rect = wrapEl.getBoundingClientRect();
+      const w = Math.max(120, Math.floor(rect.width));
+      const h = Math.max(60, Math.floor(rect.height));
+      return { w, h, usableW: Math.max(20, w - padX * 2) };
+    }
+
+    function msToX(ms, d, usableW) {
+      const span = Math.max(1, d.ctxEnd - d.ctxStart);
+      return padX + ((ms - d.ctxStart) / span) * usableW;
+    }
+
+    function xToMs(x, d, usableW) {
+      const span = Math.max(1, d.ctxEnd - d.ctxStart);
+      const ratio = Math.max(0, Math.min(1, (x - padX) / usableW));
+      return Math.round(d.ctxStart + ratio * span);
+    }
+
+    function draw() {
+      const d = getData();
+      const { w, h, usableW } = getMetrics();
+      const dpr = window.devicePixelRatio || 1;
+      if (canvasEl.width !== w * dpr || canvasEl.height !== h * dpr) {
+        canvasEl.width = w * dpr;
+        canvasEl.height = h * dpr;
+      }
+      const ctx = canvasEl.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const x1 = Math.max(padX, Math.min(padX + usableW, msToX(d.selStart, d, usableW)));
+      const x2 = Math.max(x1, Math.min(padX + usableW, msToX(d.selEnd, d, usableW)));
+
+      // Dim outside selection
+      ctx.fillStyle = "rgba(28, 31, 35, 0.05)";
+      ctx.fillRect(0, 0, x1, h);
+      ctx.fillRect(x2, 0, w - x2, h);
+
+      // Highlight selected region
+      ctx.fillStyle = "rgba(37, 99, 235, 0.08)";
+      ctx.fillRect(x1, 0, x2 - x1, h);
+
+      // Center baseline
+      const cy = h / 2;
+      ctx.strokeStyle = "#E4E4DF";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padX, cy);
+      ctx.lineTo(w - padX, cy);
+      ctx.stroke();
+
+      // Peaks
+      const peaks = Array.isArray(d.peaks) && d.peaks.length ? d.peaks : [];
+      const n = peaks.length || 120;
+      const step = usableW / n;
+      const barW = Math.max(1.2, Math.min(3.5, step * 0.65));
+      const maxH = h - 22;
+
+      for (let i = 0; i < n; i++) {
+        const raw = peaks.length ? Number(peaks[i]) : 0.05;
+        const amp = Math.max(0.03, Math.min(1, Number.isFinite(raw) ? raw : 0.03));
+        const bh = Math.max(2, amp * maxH);
+        const bx = padX + i * step + (step - barW) / 2;
+        const inSel = bx + barW / 2 >= x1 && bx + barW / 2 <= x2;
+        ctx.fillStyle = inSel ? "#2563EB" : "#C5C5BD";
+        ctx.fillRect(bx, cy - bh / 2, barW, bh);
+      }
+
+      // Handles
+      const drawHandle = (hx) => {
+        ctx.strokeStyle = "#1D4ED8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(hx, 0);
+        ctx.lineTo(hx, h);
+        ctx.stroke();
+
+        ctx.fillStyle = "#2563EB";
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(hx - 4, cy - 14, 8, 28, 3);
+        } else {
+          ctx.rect(hx - 4, cy - 14, 8, 28);
+        }
+        ctx.fill();
+      };
+      drawHandle(x1);
+      drawHandle(x2);
+    }
+
+    function pointerPos(e) {
+      const rect = wrapEl.getBoundingClientRect();
+      return e.clientX - rect.left;
+    }
+
+    wrapEl.addEventListener("pointerdown", (e) => {
+      const d = getData();
+      if (!d || d.ctxEnd <= d.ctxStart) return;
+      const { usableW } = getMetrics();
+      const px = pointerPos(e);
+      const x1 = msToX(d.selStart, d, usableW);
+      const x2 = msToX(d.selEnd, d, usableW);
+      const d1 = Math.abs(px - x1);
+      const d2 = Math.abs(px - x2);
+      if (d1 <= 14 && d1 <= d2) {
+        dragging = "left";
+      } else if (d2 <= 14) {
+        dragging = "right";
+      } else {
+        dragging = d1 < d2 ? "left" : "right";
+        const ms = xToMs(px, d, usableW);
+        if (dragging === "left") {
+          onChange(Math.min(ms, d.selEnd - 10), d.selEnd);
+        } else {
+          onChange(d.selStart, Math.max(ms, d.selStart + 10));
+        }
+      }
+      wrapEl.setPointerCapture(e.pointerId);
+      draw();
+    });
+
+    wrapEl.addEventListener("pointermove", (e) => {
+      const d = getData();
+      if (!d || d.ctxEnd <= d.ctxStart) return;
+      const { usableW } = getMetrics();
+      const px = pointerPos(e);
+      if (!dragging) {
+        const x1 = msToX(d.selStart, d, usableW);
+        const x2 = msToX(d.selEnd, d, usableW);
+        const near = Math.abs(px - x1) <= 10 || Math.abs(px - x2) <= 10;
+        canvasEl.style.cursor = near ? "ew-resize" : "crosshair";
+        return;
+      }
+      const ms = xToMs(px, d, usableW);
+      if (dragging === "left") {
+        onChange(Math.max(d.ctxStart, Math.min(ms, d.selEnd - 10)), d.selEnd);
+      } else {
+        onChange(d.selStart, Math.min(d.ctxEnd, Math.max(ms, d.selStart + 10)));
+      }
+      draw();
+    });
+
+    const stopDrag = (e) => {
+      if (dragging) {
+        dragging = null;
+        try { wrapEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      }
+    };
+    wrapEl.addEventListener("pointerup", stopDrag);
+    wrapEl.addEventListener("pointercancel", stopDrag);
+
+    return { draw };
+  }
+
+  const edTrimmer = createWaveformTrimmer(
+    el.edTrimWrap,
+    el.edTrimCanvas,
+    () => state.edWaveform,
+    (s, e) => {
+      state.edWaveform.selStart = s;
+      state.edWaveform.selEnd = e;
+      updateEdTrimReadout();
+    }
+  );
+
+  const cusTrimmer = createWaveformTrimmer(
+    el.cusTrimWrap,
+    el.cusTrimCanvas,
+    () => state.customUpload
+      ? {
+          ctxStart: 0,
+          ctxEnd: Math.max(10, Math.round(state.customUpload.duration_ms)),
+          selStart: state.customUpload.selStart,
+          selEnd: state.customUpload.selEnd,
+          peaks: state.customUpload.peaks
+        }
+      : { ctxStart: 0, ctxEnd: 100, selStart: 0, selEnd: 100, peaks: [] },
+    (s, e) => {
+      if (!state.customUpload) return;
+      state.customUpload.selStart = s;
+      state.customUpload.selEnd = e;
+      updateCusTrimReadout();
+    }
+  );
+
+  /* ==================== TABS ==================== */
+  function switchTab(tab) {
+    state.activeTab = tab;
+    const map = { synth: el.tabSynth, editor: el.tabEditor, patch: el.tabPatch };
+    const panels = { synth: el.viewSynth, editor: el.viewEditor, patch: el.viewPatch };
+    Object.keys(map).forEach((k) => {
+      map[k].classList.toggle("active", k === tab);
+      panels[k].classList.toggle("hidden", k !== tab);
+    });
+    if (tab === "synth" && !el.playerCard.classList.contains("hidden")) {
+      requestAnimationFrame(drawWaveform);
+    } else if (tab === "editor") {
+      if (!state.clipItems.length && state.packs.length) loadClips(0);
+      if (state.selectedClip) requestAnimationFrame(() => edTrimmer.draw());
+    } else if (tab === "patch") {
+      loadPatchSummary();
+      if (state.customUpload) requestAnimationFrame(() => cusTrimmer.draw());
+    }
+  }
+
+  el.tabSynth.addEventListener("click", () => switchTab("synth"));
+  el.tabEditor.addEventListener("click", () => switchTab("editor"));
+  el.tabPatch.addEventListener("click", () => switchTab("patch"));
+
+  /* ==================== HEALTH & VOICEPACKS ==================== */
+  async function loadHealth() {
+    try {
+      const h = await apiJson("/api/health");
+      state.port = h.port || state.port;
+      const originPort = window.location.port || state.port;
+      el.apiDot.className = "api-dot ok";
+      el.apiLabel.textContent = `API :${h.port || originPort}`;
+    } catch (_) {
+      el.apiDot.className = "api-dot err";
+      el.apiLabel.textContent = "API 离线";
+    }
+  }
+
+  function updatePackBrief() {
+    const pack = state.packs.find((p) => p.id === state.activePackId);
+    if (!pack) {
+      el.packBrief.textContent = "";
+      el.packBrief.title = "";
+      return;
+    }
+    const st = pack.stats || {};
+    const parts = [];
+    const slices = st.total_slices ?? st.total_candidates ?? st.indexed_slices;
+    if (slices != null) parts.push(`${formatNumber(slices)} 切片`);
+    if (st.phrase_count != null) parts.push(`${formatNumber(st.phrase_count)} 词组`);
+    if (st.effective_coverage_note) {
+      parts.push(st.effective_coverage_note);
+    } else if (st.base_syllables != null) {
+      parts.push(`${formatNumber(st.base_syllables)} 音节`);
+    }
+    const fullText = parts.join(" · ");
+    el.packBrief.textContent = fullText;
+    el.packBrief.title = fullText;
+  }
+
+  function renderPacks() {
+    el.packSelect.innerHTML = "";
+    if (!state.packs.length) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "无可用语音包";
+      el.packSelect.appendChild(opt);
+      el.packSelect.disabled = true;
+      el.emptyState.classList.remove("hidden");
+      el.btnGenerate.disabled = true;
+      el.packBrief.textContent = "";
+      el.packBrief.title = "";
+      return;
+    }
+
+    el.emptyState.classList.add("hidden");
+    el.packSelect.disabled = false;
+    el.btnGenerate.disabled = state.busy;
+
+    for (const pack of state.packs) {
+      const opt = document.createElement("option");
+      opt.value = pack.id;
+      const suffix = pack.is_dev ? "（本地开发库）" : "";
+      opt.textContent = `${pack.name || pack.id}${suffix}`;
+      if (pack.id === state.activePackId) opt.selected = true;
+      el.packSelect.appendChild(opt);
+    }
+    updatePackBrief();
+  }
+
+  async function loadVoicepacks() {
+    try {
+      const data = await apiJson("/api/voicepacks");
+      state.packs = Array.isArray(data.packs) ? data.packs : [];
+      state.activePackId = data.active_id || (state.packs[0] ? state.packs[0].id : null);
+      renderPacks();
+      if (state.packs.length) {
+        loadPatchSummary();
+      }
+    } catch (err) {
+      el.packSelect.innerHTML = "<option value=''>加载失败</option>";
+      el.packSelect.disabled = true;
+      showToast(`无法读取语音包列表：${err.message}`, true);
+    }
+  }
+
+  async function selectPack(packId) {
+    if (!packId || packId === state.activePackId) return;
+    try {
+      const data = await apiJson("/api/voicepacks/select", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: packId })
+      });
+      state.activePackId = data.active_id || packId;
+      resetOverrides(false);
+      state.selectedClip = null;
+      state.clipItems = [];
+      state.clipOffset = 0;
+      el.editorWorkspace.classList.add("hidden");
+      el.editorEmpty.classList.remove("hidden");
+      updatePackBrief();
+      await loadPatchSummary();
+      if (state.activeTab === "editor") loadClips(0);
+      const pack = state.packs.find((p) => p.id === state.activePackId);
+      showToast(`已切换语音包：${pack ? (pack.name || pack.id) : state.activePackId}`);
+    } catch (err) {
+      el.packSelect.value = state.activePackId || "";
+      showToast(`切换语音包失败：${err.message}`, true);
+    }
+  }
+
+  async function importPackFile(file) {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      showToast("请选择 .zip 或 .huozi.zip 格式的语音包", true);
+      return;
+    }
+    if (state.importing) return;
+    state.importing = true;
+    el.btnImport.disabled = true;
+    el.btnEmptyImport.disabled = true;
+    showToast(`正在导入 ${file.name}…`);
+
+    try {
+      const buf = await file.arrayBuffer();
+      const res = await apiJson("/api/voicepacks/import", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "X-Filename": encodeURIComponent(file.name)
+        },
+        body: buf
+      });
+      await loadVoicepacks();
+      if (res.active_id) {
+        state.activePackId = res.active_id;
+        el.packSelect.value = res.active_id;
+        updatePackBrief();
+      }
+      await loadHealth();
+      await loadPatchSummary();
+      const name = (res.pack && (res.pack.name || res.pack.id)) || file.name;
+      showToast(`导入成功：${name}`);
+    } catch (err) {
+      showToast(`导入失败：${err.message}`, true);
+    } finally {
+      state.importing = false;
+      el.btnImport.disabled = false;
+      el.btnEmptyImport.disabled = false;
+      el.packFileInput.value = "";
+    }
+  }
+
+  /* ==================== VIEW 1: SYNTHESIZE ==================== */
+  function updateOverrideHint() {
+    const count = Object.keys(state.overrides).length;
+    el.overrideCount.textContent = String(count);
+    el.overrideHint.classList.toggle("hidden", count === 0);
+    el.btnResetOverrides.disabled = count === 0;
+  }
+
+  function resetOverrides(keepSelection = false) {
+    state.overrides = {};
+    if (!keepSelection) state.selectedTokenIdx = null;
+    updateOverrideHint();
+  }
+
+  function drawWaveform() {
+    const canvas = el.waveCanvas;
+    const rect = el.waveWrap.getBoundingClientRect();
+    const width = Math.max(100, Math.floor(rect.width));
+    const height = Math.max(32, Math.floor(rect.height));
+    const dpr = window.devicePixelRatio || 1;
+
+    if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+    }
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const wave = state.waveform && state.waveform.length ? state.waveform : [];
+    const padX = 10;
+    const usableW = Math.max(10, width - padX * 2);
+    const barCount = wave.length || 80;
+    const step = usableW / barCount;
+    const barW = Math.max(2, Math.min(4, step * 0.62));
+    const centerY = height / 2;
+    const maxH = height - 14;
+
+    const dur = el.audioEl.duration || state.currentDurationSec || 0;
+    const progress = dur > 0 ? Math.max(0, Math.min(1, el.audioEl.currentTime / dur)) : 0;
+    const playX = padX + usableW * progress;
+
+    for (let i = 0; i < barCount; i++) {
+      const raw = wave.length ? Number(wave[i]) : 0.08;
+      const amp = Math.max(0.06, Math.min(1, Number.isFinite(raw) ? raw : 0.06));
+      const h = Math.max(3, amp * maxH);
+      const x = padX + i * step + (step - barW) / 2;
+      const y = centerY - h / 2;
+      ctx.fillStyle = x + barW / 2 <= playX ? "#2563EB" : "#D4D4CE";
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(x, y, barW, h, 1.5);
+      } else {
+        ctx.rect(x, y, barW, h);
+      }
+      ctx.fill();
+    }
+  }
+
+  function startRafLoop() {
+    cancelAnimationFrame(state.rafId);
+    const tick = () => {
+      el.curTime.textContent = (el.audioEl.currentTime || 0).toFixed(2);
+      drawWaveform();
+      if (!el.audioEl.paused && !el.audioEl.ended) {
+        state.rafId = requestAnimationFrame(tick);
+      }
+    };
+    state.rafId = requestAnimationFrame(tick);
+  }
+
+  function updatePlayButton() {
+    const playing = !el.audioEl.paused && !el.audioEl.ended;
+    el.btnPlay.textContent = playing ? "❚❚" : "▶";
+    el.btnPlay.setAttribute("aria-label", playing ? "暂停" : "播放");
+  }
+
+  function collectParams() {
+    return {
+      text: el.textInput.value.trim(),
+      speed: Number(el.speedRange.value),
+      gap_ms: Number(el.gapRange.value),
+      crossfade_ms: Number(el.crossfadeRange.value),
+      phrase_mode: el.phraseMode.value,
+      style: el.styleSelect.value,
+      prefer_char: el.preferCharCheck.checked,
+      randomize: el.randomizeCheck.checked,
+      fuzzy: el.fuzzyCheck.checked,
+      overrides: state.overrides,
+      format: el.formatSelect.value
+    };
+  }
+
+  function getPywebviewApi() {
+    return (window.pywebview && window.pywebview.api) ? window.pywebview.api : null;
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = typeof reader.result === "string" ? reader.result : "";
+        const comma = result.indexOf(",");
+        resolve(comma >= 0 ? result.slice(comma + 1) : result);
+      };
+      reader.onerror = () => reject(new Error("读取音频数据失败"));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function saveAudioFile(blob, audioBase64, format) {
+    if (!blob && !audioBase64) return;
+    const fmt = (format || "wav").toLowerCase() === "ogg" ? "ogg" : "wav";
+    const filename = makeFilename(fmt);
+    const api = getPywebviewApi();
+    if (api && typeof api.save_base64_file === "function") {
+      try {
+        const b64 = audioBase64 || (await blobToBase64(blob));
+        const fileTypes = fmt === "ogg"
+          ? ["OGG Audio (*.ogg)", "All files (*.*)"]
+          : ["WAV Audio (*.wav)", "All files (*.*)"];
+        const res = await api.save_base64_file(filename, b64, fileTypes);
+        if (res && res.ok) {
+          showToast(`已保存：${res.path}`);
+        } else if (res && res.cancelled) {
+          showToast("已取消保存");
+        } else {
+          showToast(`保存失败：${(res && res.error) || "未知错误"}`, true);
+        }
+      } catch (err) {
+        showToast(`保存失败：${err.message || err}`, true);
+      }
+      return;
+    }
+    downloadBlob(blob, filename);
+  }
+
+  function applySynthesisResult(payload, options = { addToHistory: true, autoPlay: false }) {
+    const { blob, audioBase64, mime, format, durationSec, waveform, tokens, stats, text } = payload;
+
+    state.currentBlob = blob;
+    state.currentAudioBase64 = audioBase64 || "";
+    state.currentFormat = format || "wav";
+    state.currentDurationSec = durationSec || 0;
+    state.waveform = Array.isArray(waveform) ? waveform : [];
+    state.tokens = Array.isArray(tokens) ? tokens : [];
+    state.currentStats = stats || null;
+    state.currentText = text || "";
+
+    const url = URL.createObjectURL(blob);
+    el.audioEl.src = url;
+    el.audioEl.load();
+
+    el.playerCard.classList.remove("hidden");
+    el.curTime.textContent = "0.00";
+    el.totTime.textContent = Number(durationSec || 0).toFixed(2);
+    el.playerFormat.textContent = `${state.currentFormat.toUpperCase()} · ${mime || ""}`.replace(/\s*·\s*$/, "");
+
+    if (stats) {
+      const hit = stats.hit_chars ?? 0;
+      const total = stats.total_chars ?? 0;
+      const rate = stats.hit_rate_percent != null ? `${Number(stats.hit_rate_percent).toFixed(1)}%` : "";
+      const summaryParts = [];
+      if (total > 0) summaryParts.push(`命中 ${hit}/${total}${rate ? ` (${rate})` : ""}`);
+      if (stats.duration_ms != null) summaryParts.push(`时长 ${(stats.duration_ms / 1000).toFixed(2)}s`);
+      el.synthSummary.textContent = summaryParts.join(" · ");
+    } else {
+      el.synthSummary.textContent = "";
+    }
+
+    renderBadges();
+    requestAnimationFrame(drawWaveform);
+    updatePlayButton();
+
+    if (options.addToHistory) {
+      pushHistory({
+        time: formatTimeClock(new Date()),
+        text: state.currentText,
+        durationSec: state.currentDurationSec,
+        format: state.currentFormat,
+        mime,
+        blob,
+        audioBase64: state.currentAudioBase64,
+        waveform: state.waveform.slice(),
+        tokens: state.tokens.slice(),
+        stats: state.currentStats
+      });
+    }
+    if (options.autoPlay) el.audioEl.play().catch(() => {});
+  }
+
+  async function synthesize(opts = { autoPlay: true }) {
+    const params = collectParams();
+    if (!params.text) {
+      el.genStatus.textContent = "请先输入文本";
+      el.genStatus.classList.add("err");
+      el.textInput.focus();
+      return;
+    }
+    if (!state.packs.length) {
+      showToast("请先导入语音包", true);
+      return;
+    }
+    if (state.busy) return;
+
+    state.busy = true;
+    el.btnGenerate.disabled = true;
+    el.btnSwapSlice.disabled = true;
+    el.btnSplitPhrase.disabled = true;
+    el.genStatus.classList.remove("err");
+    el.genStatus.textContent = "合成中…";
+
+    try {
+      const data = await apiJson("/api/synthesize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params)
+      });
+      const fmt = (data.format || params.format || "wav").toLowerCase();
+      const mime = data.mime || (fmt === "ogg" ? "audio/ogg" : "audio/wav");
+      const audioBase64 = data.audio_base64 || "";
+      const blob = base64ToBlob(audioBase64, mime);
+      const durationSec = data.duration_sec != null
+        ? Number(data.duration_sec)
+        : (data.stats && data.stats.duration_ms ? Number(data.stats.duration_ms) / 1000 : 0);
+
+      applySynthesisResult(
+        {
+          blob,
+          audioBase64,
+          mime,
+          format: fmt,
+          durationSec,
+          waveform: data.waveform || [],
+          tokens: data.tokens || [],
+          stats: data.stats || null,
+          text: params.text
+        },
+        { addToHistory: true, autoPlay: Boolean(opts.autoPlay) }
+      );
+      el.genStatus.textContent = `已完成 · ${durationSec.toFixed(2)}s`;
+    } catch (err) {
+      el.genStatus.textContent = err.message;
+      el.genStatus.classList.add("err");
+      showToast(`合成失败：${err.message}`, true);
+    } finally {
+      state.busy = false;
+      el.btnGenerate.disabled = !state.packs.length;
+      renderInspector();
+    }
+  }
+
+  function renderBadges() {
+    el.badgesWrap.innerHTML = "";
+    if (!state.tokens.length) {
+      el.tokensCard.classList.add("hidden");
+      el.inspectorBar.classList.add("hidden");
+      return;
+    }
+
+    el.tokensCard.classList.remove("hidden");
+    state.tokens.forEach((tok, arrIdx) => {
+      const idx = tok.token_idx != null ? tok.token_idx : arrIdx;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const matchClass = tok.match || "missing";
+      const hasOv = Boolean(state.overrides[String(idx)]);
+      btn.className = `badge ${matchClass}${state.selectedTokenIdx === idx ? " selected" : ""}${hasOv ? " has-override" : ""}`;
+
+      const chSpan = document.createElement("span");
+      chSpan.className = "badge-char";
+      chSpan.textContent = tok.char || "?";
+
+      const pySpan = document.createElement("span");
+      pySpan.className = "badge-py";
+      pySpan.textContent = tok.pinyin_tone || "";
+
+      btn.appendChild(chSpan);
+      btn.appendChild(pySpan);
+      btn.addEventListener("click", () => {
+        state.selectedTokenIdx = state.selectedTokenIdx === idx ? null : idx;
+        renderBadges();
+      });
+      el.badgesWrap.appendChild(btn);
+    });
+
+    renderInspector();
+  }
+
+  function findSelectedToken() {
+    if (state.selectedTokenIdx == null) return null;
+    for (let i = 0; i < state.tokens.length; i++) {
+      const tok = state.tokens[i];
+      const idx = tok.token_idx != null ? tok.token_idx : i;
+      if (idx === state.selectedTokenIdx) return { tok, idx };
+    }
+    return null;
+  }
+
+  function renderInspector() {
+    const found = findSelectedToken();
+    if (!found) {
+      el.inspectorBar.classList.add("hidden");
+      return;
+    }
+    const { tok, idx } = found;
+    el.inspectorBar.classList.remove("hidden");
+
+    const count = Number(tok.candidate_count ?? tok.pool_size ?? 0);
+    const curOv = state.overrides[String(idx)];
+    const curCandIdx = tok.candidate_idx != null
+      ? Number(tok.candidate_idx)
+      : (curOv && typeof curOv.candidate_idx === "number" ? curOv.candidate_idx : 0);
+
+    el.inspDetails.innerHTML = "";
+    const addItem = (label, value, mono = false) => {
+      const span = document.createElement("span");
+      span.className = "insp-item";
+      const lbl = document.createTextNode(`${label} `);
+      const val = document.createElement(mono ? "code" : "strong");
+      val.textContent = value;
+      span.appendChild(lbl);
+      span.appendChild(val);
+      el.inspDetails.appendChild(span);
+    };
+
+    addItem("原文", tok.char || "-");
+    addItem("拼音", tok.pinyin_tone || "-", true);
+    addItem("匹配", MATCH_LABELS[tok.match] || tok.match || "-");
+    if (tok.source_zh && (tok.is_phrase || tok.source_zh !== tok.char)) {
+      addItem("原声出处", tok.source_zh);
+    }
+    if (tok.source_en) addItem("英文词", tok.source_en, true);
+    if (tok.fuzzy_note) addItem("模糊规则", tok.fuzzy_note, true);
+    if (count > 0) addItem("候选", `${(curCandIdx % count) + 1} / ${count}`, true);
+
+    const clipId = tok.clip_id || tok.candidate_id || null;
+    el.btnSwapSlice.disabled = state.busy || tok.match === "missing" || count <= 1;
+    el.btnSplitPhrase.classList.toggle("hidden", !tok.is_phrase);
+    el.btnSplitPhrase.disabled = state.busy;
+    el.btnJumpEditClip.classList.toggle("hidden", !clipId || tok.match === "missing");
+    el.btnResetOverrides.disabled = state.busy || Object.keys(state.overrides).length === 0;
+  }
+
+  function pushHistory(entry) {
+    state.history.unshift(entry);
+    if (state.history.length > MAX_HISTORY) state.history.pop();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    if (!state.history.length) {
+      el.historyCard.classList.add("hidden");
+      return;
+    }
+    el.historyCard.classList.remove("hidden");
+    el.historyCount.textContent = `共 ${state.history.length} / ${MAX_HISTORY} 条`;
+    el.historyList.innerHTML = "";
+
+    state.history.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "history-row";
+
+      const t = document.createElement("span");
+      t.className = "hist-time num";
+      t.textContent = item.time;
+
+      const txt = document.createElement("span");
+      txt.className = "hist-text";
+      txt.title = item.text;
+      txt.textContent = item.text;
+
+      const dur = document.createElement("span");
+      dur.className = "hist-dur num";
+      dur.textContent = `${Number(item.durationSec || 0).toFixed(2)}s`;
+
+      const fmt = document.createElement("span");
+      fmt.className = "hist-fmt";
+      fmt.textContent = (item.format || "wav").toUpperCase();
+
+      const ops = document.createElement("div");
+      ops.className = "hist-ops";
+
+      const bPlay = document.createElement("button");
+      bPlay.type = "button";
+      bPlay.className = "btn btn-sm btn-ghost";
+      bPlay.textContent = "试听";
+      bPlay.addEventListener("click", () => {
+        state.selectedTokenIdx = null;
+        applySynthesisResult(item, { addToHistory: false, autoPlay: true });
+      });
+
+      const bDl = document.createElement("button");
+      bDl.type = "button";
+      bDl.className = "btn btn-sm btn-ghost";
+      bDl.textContent = "下载";
+      bDl.addEventListener("click", () => saveAudioFile(item.blob, item.audioBase64, item.format));
+
+      const bFill = document.createElement("button");
+      bFill.type = "button";
+      bFill.className = "btn btn-sm btn-ghost";
+      bFill.textContent = "回填文本";
+      bFill.addEventListener("click", () => {
+        el.textInput.value = item.text;
+        resetOverrides(false);
+        el.textInput.focus();
+        showToast("已回填文本");
+      });
+
+      ops.appendChild(bPlay);
+      ops.appendChild(bDl);
+      ops.appendChild(bFill);
+      row.appendChild(t);
+      row.appendChild(txt);
+      row.appendChild(dur);
+      row.appendChild(fmt);
+      row.appendChild(ops);
+      el.historyList.appendChild(row);
+    });
+  }
+
+  /* ==================== VIEW 2: LIBRARY EDITOR ==================== */
+  function clipPinyinText(item) {
+    if (item.kind === "phrase" && Array.isArray(item.pinyin_seq) && item.pinyin_seq.length) {
+      return item.pinyin_seq.join(" ");
+    }
+    return item.pinyin_tone || (Array.isArray(item.pinyin_seq) ? item.pinyin_seq.join(" ") : "");
+  }
+
+  function clipOrigPinyinText(item) {
+    if (item.kind === "phrase" && Array.isArray(item.orig_pinyin_seq) && item.orig_pinyin_seq.length) {
+      return item.orig_pinyin_seq.join(" ");
+    }
+    return item.orig_pinyin_tone || (Array.isArray(item.orig_pinyin_seq) ? item.orig_pinyin_seq.join(" ") : "");
+  }
+
+  async function loadClips(offset = 0) {
+    state.clipOffset = Math.max(0, offset);
+    const params = new URLSearchParams({
+      q: el.clipSearchInput.value.trim(),
+      kind: el.clipKindFilter.value,
+      modified_only: el.clipModifiedOnly.checked ? "1" : "0",
+      limit: String(CLIP_PAGE_SIZE),
+      offset: String(state.clipOffset)
+    });
+    try {
+      const data = await apiJson(`/api/clips?${params.toString()}`);
+      state.clipItems = Array.isArray(data.items) ? data.items : [];
+      state.clipTotal = Number(data.total || 0);
+      renderClipList();
+    } catch (err) {
+      el.clipList.innerHTML = `<div class="list-empty">加载失败：${err.message}</div>`;
+      showToast(`读取词库失败：${err.message}`, true);
+    }
+  }
+
+  function renderClipList() {
+    el.clipList.innerHTML = "";
+    el.clipTotalLabel.textContent = `共 ${formatNumber(state.clipTotal)} 条`;
+    el.btnClipPrev.disabled = state.clipOffset <= 0;
+    el.btnClipNext.disabled = state.clipOffset + CLIP_PAGE_SIZE >= state.clipTotal;
+
+    if (!state.clipItems.length) {
+      el.clipList.innerHTML = `<div class="list-empty">没有匹配的切片</div>`;
+      return;
+    }
+
+    const activeId = state.selectedClip ? state.selectedClip.id : null;
+    state.clipItems.forEach((item) => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = `clip-row${item.id === activeId ? " active" : ""}`;
+
+      const top = document.createElement("div");
+      top.className = "clip-row-top";
+      const txt = document.createElement("span");
+      txt.className = "clip-row-text";
+      txt.textContent = item.text || "-";
+      const dur = document.createElement("span");
+      dur.className = "clip-row-dur num";
+      dur.textContent = `${Math.round(Number(item.duration_ms || 0))}ms`;
+      top.appendChild(txt);
+      top.appendChild(dur);
+
+      const bot = document.createElement("div");
+      bot.className = "clip-row-bottom";
+      const py = document.createElement("span");
+      py.className = "clip-row-py";
+      py.textContent = clipPinyinText(item) || "-";
+      const tags = document.createElement("span");
+      tags.className = "tag-row";
+      if (item.is_custom) {
+        const t = document.createElement("span");
+        t.className = "mini-tag cus";
+        t.textContent = "自定义";
+        tags.appendChild(t);
+      }
+      if (item.disabled) {
+        const t = document.createElement("span");
+        t.className = "mini-tag dis";
+        t.textContent = "禁用";
+        tags.appendChild(t);
+      } else if (item.is_modified) {
+        const t = document.createElement("span");
+        t.className = "mini-tag mod";
+        t.textContent = "已改";
+        tags.appendChild(t);
+      }
+      bot.appendChild(py);
+      bot.appendChild(tags);
+
+      row.appendChild(top);
+      row.appendChild(bot);
+      row.addEventListener("click", () => openClipEditor(item.id));
+      el.clipList.appendChild(row);
+    });
+  }
+
+  function updateEdTrimReadout() {
+    const { selStart, selEnd, ctxStart, ctxEnd } = state.edWaveform;
+    const dur = Math.max(0, Math.round(selEnd - selStart));
+    el.edTrimReadout.textContent = `${Math.round(selStart)} – ${Math.round(selEnd)} ms（${dur} ms）`;
+    el.edCtxReadout.textContent = `上下文范围：${Math.round(ctxStart)} – ${Math.round(ctxEnd)} ms`;
+  }
+
+  function syncEdWeightUI() {
+    const w = Number(el.edWeightRange.value) || 0;
+    el.edWeightVal.textContent = formatSigned(w);
+    el.edWeightPresets.querySelectorAll("[data-weight]").forEach((btn) => {
+      const target = Number(btn.dataset.weight);
+      btn.classList.toggle("active", !state.edDisabled && Math.abs(w - target) < 0.001);
+    });
+    el.btnEdDisable.classList.toggle("danger-active", state.edDisabled);
+    el.btnEdDisable.textContent = state.edDisabled ? "已禁用此片" : "禁用此片";
+    el.edClipDisTag.classList.toggle("hidden", !state.edDisabled);
+  }
+
+  async function openClipEditor(clipId) {
+    if (!clipId) return;
+    el.edStatus.textContent = "正在加载…";
+    el.edStatus.classList.remove("err");
+    try {
+      const [detailRes, waveRes] = await Promise.all([
+        apiJson(`/api/clips/${encodeURIComponent(clipId)}`),
+        apiJson(`/api/clips/${encodeURIComponent(clipId)}/waveform?pad_ms=150`)
+      ]);
+      const item = detailRes.item;
+      state.selectedClip = item;
+      state.edDisabled = Boolean(item.disabled);
+      state.edWaveform = {
+        ctxStart: Number(waveRes.ctx_start_ms ?? 0),
+        ctxEnd: Number(waveRes.ctx_end_ms ?? item.end_ms ?? 300),
+        selStart: Number(waveRes.sel_start_ms ?? item.start_ms ?? 0),
+        selEnd: Number(waveRes.sel_end_ms ?? item.end_ms ?? 300),
+        peaks: Array.isArray(waveRes.peaks) ? waveRes.peaks : []
+      };
+
+      el.editorEmpty.classList.add("hidden");
+      el.editorWorkspace.classList.remove("hidden");
+
+      el.edClipText.textContent = item.text || "-";
+      el.edClipKindTag.textContent = item.kind === "phrase" ? "词组" : "单字";
+      el.edClipModTag.classList.toggle("hidden", !item.is_modified);
+      el.edClipCusTag.classList.toggle("hidden", !item.is_custom);
+      el.edClipId.textContent = item.id || "";
+      el.edClipDurInfo.textContent = `原时长 ${Math.round(Number((item.orig_end_ms ?? item.end_ms) - (item.orig_start_ms ?? item.start_ms)))} ms`;
+
+      el.edPinyinInput.value = clipPinyinText(item);
+      const origPy = clipOrigPinyinText(item);
+      el.edOrigPinyin.textContent = origPy ? `原始：${origPy}` : "";
+      el.edPinyinHint.textContent = item.kind === "phrase"
+        ? "词组用空格分隔带调拼音（如 da4 jia1）。"
+        : "单字填写带调拼音（如 men5）。";
+
+      el.edWeightRange.value = String(Number(item.weight_boost || 0));
+      syncEdWeightUI();
+      updateEdTrimReadout();
+      el.btnEdReset.disabled = !item.is_modified;
+      el.edStatus.textContent = "";
+
+      renderClipList();
+      requestAnimationFrame(() => edTrimmer.draw());
+    } catch (err) {
+      el.edStatus.textContent = err.message;
+      el.edStatus.classList.add("err");
+      showToast(`加载切片失败：${err.message}`, true);
+    }
+  }
+
+  async function saveClipPatch() {
+    const item = state.selectedClip;
+    if (!item) return;
+    const rawPy = el.edPinyinInput.value.trim();
+    const payload = {
+      clip_id: item.id,
+      start_ms: Number(state.edWaveform.selStart),
+      end_ms: Number(state.edWaveform.selEnd),
+      weight_boost: Number(el.edWeightRange.value),
+      disabled: state.edDisabled
+    };
+    if (rawPy) {
+      if (item.kind === "phrase") {
+        payload.pinyin_seq = rawPy.split(/\s+/).filter(Boolean);
+      } else {
+        payload.pinyin_tone = rawPy.split(/\s+/)[0];
+      }
+    }
+
+    el.btnEdSave.disabled = true;
+    el.edStatus.textContent = "保存中…";
+    el.edStatus.classList.remove("err");
+    try {
+      const res = await apiJson("/api/patch/clip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      state.selectedClip = res.item || state.selectedClip;
+      el.edClipModTag.classList.toggle("hidden", !state.selectedClip.is_modified);
+      el.btnEdReset.disabled = !state.selectedClip.is_modified;
+      el.edStatus.textContent = "已保存并生效";
+      showToast(`已保存切片修改：${state.selectedClip.text || item.id}`);
+      await Promise.all([loadClips(state.clipOffset), loadPatchSummary()]);
+    } catch (err) {
+      el.edStatus.textContent = err.message;
+      el.edStatus.classList.add("err");
+      showToast(`保存失败：${err.message}`, true);
+    } finally {
+      el.btnEdSave.disabled = false;
+    }
+  }
+
+  async function resetClipPatch() {
+    const item = state.selectedClip;
+    if (!item) return;
+    el.btnEdReset.disabled = true;
+    try {
+      await apiJson("/api/patch/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clip_id: item.id })
+      });
+      showToast("已恢复该切片默认设置");
+      await Promise.all([openClipEditor(item.id), loadClips(state.clipOffset), loadPatchSummary()]);
+    } catch (err) {
+      showToast(`恢复默认失败：${err.message}`, true);
+    } finally {
+      el.btnEdReset.disabled = false;
+    }
+  }
+
+  /* ==================== VIEW 3: CUSTOM AUDIO & PATCH ==================== */
+  function updateCusTrimReadout() {
+    if (!state.customUpload) return;
+    const { selStart, selEnd, duration_ms } = state.customUpload;
+    const dur = Math.max(0, Math.round(selEnd - selStart));
+    el.cusTrimReadout.textContent = `${Math.round(selStart)} – ${Math.round(selEnd)} ms（${dur} ms）`;
+    el.cusDurLabel.textContent = `总时长：${Math.round(Number(duration_ms || 0))} ms`;
+  }
+
+  function syncCusWeightUI() {
+    const w = Number(el.cusWeightRange.value) || 0;
+    el.cusWeightVal.textContent = formatSigned(w);
+    el.cusWeightPresets.querySelectorAll("[data-weight]").forEach((btn) => {
+      btn.classList.toggle("active", Math.abs(w - Number(btn.dataset.weight)) < 0.001);
+    });
+  }
+
+  async function uploadCustomAudio(file) {
+    if (!file) return;
+    el.customUploadTitle.textContent = `正在解析 ${file.name}…`;
+    el.cusStatus.textContent = "";
+    el.cusStatus.classList.remove("err");
+    try {
+      const buf = await file.arrayBuffer();
+      const res = await apiJson("/api/patch/custom/upload", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "X-Filename": encodeURIComponent(file.name)
+        },
+        body: buf
+      });
+      const dur = Math.max(10, Math.round(Number(res.duration_ms || 0)));
+      state.customUpload = {
+        upload_id: res.upload_id,
+        filename: res.filename || file.name,
+        duration_ms: dur,
+        peaks: Array.isArray(res.peaks) ? res.peaks : [],
+        selStart: 0,
+        selEnd: dur
+      };
+      el.customUploadTitle.textContent = `已加载：${state.customUpload.filename}（点击可重新选择）`;
+      el.customFileLabel.textContent = `音频截取 · ${state.customUpload.filename}`;
+      el.customEditorArea.classList.remove("hidden");
+      updateCusTrimReadout();
+      syncCusWeightUI();
+      requestAnimationFrame(() => cusTrimmer.draw());
+    } catch (err) {
+      el.customUploadTitle.textContent = "点击选择或拖入本地音频文件";
+      showToast(`音频上传失败：${err.message}`, true);
+    } finally {
+      el.customFileInput.value = "";
+    }
+  }
+
+  async function previewCustomPinyin() {
+    const text = el.cusTextInput.value.trim();
+    if (!text) return;
+    try {
+      const res = await apiJson("/api/pinyin/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text })
+      });
+      if (res.pinyin_str) {
+        el.cusPinyinInput.value = res.pinyin_str;
+      } else if (Array.isArray(res.pinyin_seq)) {
+        el.cusPinyinInput.value = res.pinyin_seq.join(" ");
+      }
+    } catch (_) {}
+  }
+
+  async function createCustomClip() {
+    if (!state.customUpload) {
+      showToast("请先上传音频文件", true);
+      return;
+    }
+    const text = el.cusTextInput.value.trim();
+    const pyStr = el.cusPinyinInput.value.trim();
+    if (!text) {
+      el.cusStatus.textContent = "请填写显示字词";
+      el.cusStatus.classList.add("err");
+      el.cusTextInput.focus();
+      return;
+    }
+    if (!pyStr) {
+      el.cusStatus.textContent = "请填写拼音映射";
+      el.cusStatus.classList.add("err");
+      el.cusPinyinInput.focus();
+      return;
+    }
+
+    el.btnCusCreate.disabled = true;
+    el.cusStatus.textContent = "正在加入词库…";
+    el.cusStatus.classList.remove("err");
+    try {
+      await apiJson("/api/patch/custom/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          upload_id: state.customUpload.upload_id,
+          text,
+          pinyin_seq: pyStr.split(/\s+/).filter(Boolean),
+          start_ms: Number(state.customUpload.selStart),
+          end_ms: Number(state.customUpload.selEnd),
+          weight_boost: Number(el.cusWeightRange.value)
+        })
+      });
+      el.cusTextInput.value = "";
+      el.cusPinyinInput.value = "";
+      el.cusStatus.textContent = `已加入词库：${text}`;
+      showToast(`已新增自定义语音：${text}`);
+      await loadPatchSummary();
+    } catch (err) {
+      el.cusStatus.textContent = err.message;
+      el.cusStatus.classList.add("err");
+      showToast(`加入词库失败：${err.message}`, true);
+    } finally {
+      el.btnCusCreate.disabled = false;
+    }
+  }
+
+  async function deleteCustomClip(clipId, label) {
+    if (!window.confirm(`确定删除自定义语音「${label || clipId}」？`)) return;
+    try {
+      await apiJson("/api/patch/custom/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clip_id: clipId })
+      });
+      showToast(`已删除自定义语音：${label || clipId}`);
+      if (state.selectedClip && state.selectedClip.id === clipId) {
+        state.selectedClip = null;
+        el.editorWorkspace.classList.add("hidden");
+        el.editorEmpty.classList.remove("hidden");
+      }
+      await loadPatchSummary();
+    } catch (err) {
+      showToast(`删除失败：${err.message}`, true);
+    }
+  }
+
+  async function loadPatchSummary() {
+    try {
+      const data = await apiJson("/api/patch/summary");
+      state.patchSummary = data;
+      const c = data.counts || {};
+      const total = Number(c.total_modified || 0);
+      el.statTrims.textContent = formatNumber(c.trims || 0);
+      el.statOverrides.textContent = formatNumber(c.overrides || 0);
+      el.statDisabled.textContent = formatNumber(c.disabled || 0);
+      el.statCustom.textContent = formatNumber(c.custom_clips || 0);
+      el.patchBaseLabel.textContent = data.base_pack_id ? `当前语音包：${data.base_pack_id}` : "";
+      el.patchTabBadge.textContent = String(total);
+      el.patchTabBadge.classList.toggle("hidden", total <= 0);
+      el.btnClearAllPatch.disabled = total <= 0;
+
+      const list = Array.isArray(data.custom_clips) ? data.custom_clips : [];
+      el.customListWrap.classList.toggle("hidden", list.length === 0);
+      el.customListCount.textContent = `共 ${list.length} 条`;
+      el.customList.innerHTML = "";
+
+      list.forEach((cc) => {
+        const row = document.createElement("div");
+        row.className = "custom-row";
+
+        const txt = document.createElement("strong");
+        txt.textContent = cc.text || "-";
+        txt.style.fontWeight = "500";
+
+        const py = document.createElement("span");
+        py.className = "custom-py";
+        py.textContent = Array.isArray(cc.pinyin_seq) && cc.pinyin_seq.length
+          ? cc.pinyin_seq.join(" ")
+          : (cc.pinyin_tone || "-");
+
+        const dur = document.createElement("span");
+        dur.className = "card-sub num";
+        const dms = Number(cc.end_ms || 0) - Number(cc.start_ms || 0);
+        dur.textContent = `${Math.max(0, Math.round(dms))} ms`;
+
+        const wt = document.createElement("span");
+        wt.className = "card-sub num";
+        wt.textContent = `权重 ${formatSigned(cc.weight_boost || 0)}`;
+
+        const ops = document.createElement("div");
+        ops.style.display = "flex";
+        ops.style.gap = "4px";
+        const bPlay = document.createElement("button");
+        bPlay.type = "button";
+        bPlay.className = "btn btn-sm btn-ghost";
+        bPlay.textContent = "试听";
+        bPlay.addEventListener("click", () => {
+          playClipAudio(`/api/clips/${encodeURIComponent(cc.id)}/audio?fade_out=1`);
+        });
+        const bDel = document.createElement("button");
+        bDel.type = "button";
+        bDel.className = "btn btn-sm btn-ghost";
+        bDel.style.color = "var(--danger)";
+        bDel.textContent = "删除";
+        bDel.addEventListener("click", () => deleteCustomClip(cc.id, cc.text));
+        ops.appendChild(bPlay);
+        ops.appendChild(bDel);
+
+        row.appendChild(txt);
+        row.appendChild(py);
+        row.appendChild(dur);
+        row.appendChild(wt);
+        row.appendChild(ops);
+        el.customList.appendChild(row);
+      });
+    } catch (_) {}
+  }
+
+  async function exportPatch() {
+    const api = getPywebviewApi();
+    if (api && typeof api.export_patch_dialog === "function") {
+      try {
+        const res = await api.export_patch_dialog();
+        if (res && res.ok) {
+          el.patchBaseLabel.textContent = `已导出：${res.path}`;
+          showToast(`已导出：${res.path}`);
+        } else if (res && res.cancelled) {
+          showToast("已取消导出");
+        } else {
+          showToast(`导出失败：${(res && res.error) || "未知错误"}`, true);
+        }
+      } catch (err) {
+        showToast(`导出失败：${err.message || err}`, true);
+      }
+      return;
+    }
+    try {
+      const res = await fetch("/api/patch/export");
+      if (!res.ok) throw new Error(`导出失败 (${res.status})`);
+      const blob = await res.blob();
+      const cd = res.headers.get("Content-Disposition") || "";
+      const match = cd.match(/filename="?([^";]+)"?/i);
+      const filename = match ? match[1] : `${state.activePackId || "huozi"}_patch.huozi-patch.zip`;
+      downloadBlob(blob, filename);
+      showToast("已导出修改补丁包");
+    } catch (err) {
+      showToast(`导出失败：${err.message}`, true);
+    }
+  }
+
+  async function importPatchFile(file) {
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      await apiJson("/api/patch/import", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "X-Filename": encodeURIComponent(file.name)
+        },
+        body: buf
+      });
+      showToast(`已导入补丁包：${file.name}`);
+      await loadPatchSummary();
+      if (state.activeTab === "editor") loadClips(state.clipOffset);
+    } catch (err) {
+      showToast(`导入补丁失败：${err.message}`, true);
+    } finally {
+      el.patchFileInput.value = "";
+    }
+  }
+
+  async function clearAllPatches() {
+    if (!window.confirm("确定清空当前语音包的全部修改（含裁切、拼音、权重、禁用与新增语音）？")) return;
+    try {
+      await apiJson("/api/patch/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clip_id: "__all__" })
+      });
+      state.selectedClip = null;
+      el.editorWorkspace.classList.add("hidden");
+      el.editorEmpty.classList.remove("hidden");
+      showToast("已清空全部修改");
+      await loadPatchSummary();
+      if (state.activeTab === "editor") loadClips(0);
+    } catch (err) {
+      showToast(`清空失败：${err.message}`, true);
+    }
+  }
+
+  /* ==================== EVENT LISTENERS ==================== */
+  el.packSelect.addEventListener("change", () => selectPack(el.packSelect.value));
+  el.btnImport.addEventListener("click", () => el.packFileInput.click());
+  el.btnEmptyImport.addEventListener("click", () => el.packFileInput.click());
+  el.packFileInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) importPackFile(file);
+  });
+
+  el.apiPill.addEventListener("click", async () => {
+    const url = window.location.origin;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(`已复制接口地址 ${url}，可供脚本或 Agent 调用`);
+    } catch (_) {
+      const tmp = document.createElement("input");
+      tmp.value = url;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand("copy");
+      tmp.remove();
+      showToast(`已复制接口地址 ${url}，可供脚本或 Agent 调用`);
+    }
+  });
+
+  // Synth listeners
+  el.textInput.addEventListener("input", () => {
+    if (Object.keys(state.overrides).length) {
+      resetOverrides(false);
+      renderBadges();
+    }
+    el.genStatus.textContent = "";
+    el.genStatus.classList.remove("err");
+  });
+  el.textInput.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      synthesize({ autoPlay: true });
+    }
+  });
+  el.phraseMode.addEventListener("change", () => {
+    resetOverrides(false);
+    renderBadges();
+  });
+  el.speedRange.addEventListener("input", () => {
+    el.valSpeed.textContent = `${Number(el.speedRange.value).toFixed(2)}×`;
+  });
+  el.gapRange.addEventListener("input", () => {
+    el.valGap.textContent = `${el.gapRange.value} ms`;
+  });
+  el.crossfadeRange.addEventListener("input", () => {
+    el.valCrossfade.textContent = `${el.crossfadeRange.value} ms`;
+  });
+  el.btnGenerate.addEventListener("click", () => synthesize({ autoPlay: true }));
+
+  el.btnPlay.addEventListener("click", () => {
+    if (!el.audioEl.src) return;
+    if (el.audioEl.paused || el.audioEl.ended) el.audioEl.play().catch(() => {});
+    else el.audioEl.pause();
+  });
+  el.waveWrap.addEventListener("click", (e) => {
+    const dur = el.audioEl.duration || state.currentDurationSec || 0;
+    if (dur <= 0) return;
+    const rect = el.waveWrap.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    el.audioEl.currentTime = ratio * dur;
+    el.curTime.textContent = el.audioEl.currentTime.toFixed(2);
+    drawWaveform();
+  });
+  el.btnDownload.addEventListener("click", () => saveAudioFile(state.currentBlob, state.currentAudioBase64, state.currentFormat));
+
+  el.audioEl.addEventListener("play", () => { updatePlayButton(); startRafLoop(); });
+  el.audioEl.addEventListener("pause", () => { updatePlayButton(); drawWaveform(); });
+  el.audioEl.addEventListener("ended", () => {
+    updatePlayButton();
+    el.curTime.textContent = Number(el.audioEl.duration || state.currentDurationSec || 0).toFixed(2);
+    drawWaveform();
+  });
+  el.audioEl.addEventListener("loadedmetadata", () => {
+    if (Number.isFinite(el.audioEl.duration) && el.audioEl.duration > 0) {
+      el.totTime.textContent = el.audioEl.duration.toFixed(2);
+    }
+    drawWaveform();
+  });
+
+  el.btnSwapSlice.addEventListener("click", () => {
+    const found = findSelectedToken();
+    if (!found) return;
+    const { tok, idx } = found;
+    const count = Math.max(1, Number(tok.candidate_count ?? tok.pool_size ?? 1));
+    const key = String(idx);
+    const cur = tok.candidate_idx != null
+      ? Number(tok.candidate_idx)
+      : (state.overrides[key] && typeof state.overrides[key].candidate_idx === "number" ? state.overrides[key].candidate_idx : 0);
+    state.overrides[key] = { candidate_idx: (cur + 1) % count };
+    updateOverrideHint();
+    synthesize({ autoPlay: true });
+  });
+  el.btnSplitPhrase.addEventListener("click", () => {
+    const found = findSelectedToken();
+    if (!found || !found.tok.is_phrase) return;
+    state.overrides[String(found.idx)] = { split: true };
+    state.selectedTokenIdx = null;
+    updateOverrideHint();
+    synthesize({ autoPlay: true });
+  });
+  el.btnJumpEditClip.addEventListener("click", () => {
+    const found = findSelectedToken();
+    if (!found) return;
+    const clipId = found.tok.clip_id || found.tok.candidate_id;
+    if (!clipId) return;
+    switchTab("editor");
+    openClipEditor(clipId);
+  });
+  el.btnResetOverrides.addEventListener("click", () => {
+    if (!Object.keys(state.overrides).length) return;
+    resetOverrides(false);
+    synthesize({ autoPlay: true });
+  });
+
+  // Editor listeners
+  el.btnClipSearch.addEventListener("click", () => loadClips(0));
+  el.clipSearchInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      loadClips(0);
+    }
+  });
+  el.clipKindFilter.addEventListener("change", () => loadClips(0));
+  el.clipModifiedOnly.addEventListener("change", () => loadClips(0));
+  el.btnClipPrev.addEventListener("click", () => loadClips(state.clipOffset - CLIP_PAGE_SIZE));
+  el.btnClipNext.addEventListener("click", () => loadClips(state.clipOffset + CLIP_PAGE_SIZE));
+
+  el.btnEdPlaySel.addEventListener("click", () => {
+    if (!state.selectedClip) return;
+    const s = Math.round(state.edWaveform.selStart);
+    const e = Math.round(state.edWaveform.selEnd);
+    playClipAudio(`/api/clips/${encodeURIComponent(state.selectedClip.id)}/audio?start_ms=${s}&end_ms=${e}&fade_out=1`);
+  });
+  el.btnEdPlayCtx.addEventListener("click", () => {
+    if (!state.selectedClip) return;
+    const s = Math.round(state.edWaveform.ctxStart);
+    const e = Math.round(state.edWaveform.ctxEnd);
+    playClipAudio(`/api/clips/${encodeURIComponent(state.selectedClip.id)}/audio?start_ms=${s}&end_ms=${e}&fade_out=0`);
+  });
+  el.edWeightRange.addEventListener("input", () => {
+    state.edDisabled = false;
+    syncEdWeightUI();
+  });
+  el.edWeightPresets.querySelectorAll("[data-weight]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.edDisabled = false;
+      el.edWeightRange.value = btn.dataset.weight;
+      syncEdWeightUI();
+    });
+  });
+  el.btnEdDisable.addEventListener("click", () => {
+    state.edDisabled = !state.edDisabled;
+    syncEdWeightUI();
+  });
+  el.btnEdSave.addEventListener("click", saveClipPatch);
+  el.btnEdReset.addEventListener("click", resetClipPatch);
+
+  // Custom audio & patch listeners
+  el.customUploadZone.addEventListener("click", () => el.customFileInput.click());
+  el.customUploadZone.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      el.customFileInput.click();
+    }
+  });
+  el.customFileInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) uploadCustomAudio(file);
+  });
+  el.customUploadZone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    el.customUploadZone.classList.add("drag-hover");
+  });
+  el.customUploadZone.addEventListener("dragleave", () => {
+    el.customUploadZone.classList.remove("drag-hover");
+  });
+  el.customUploadZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    el.customUploadZone.classList.remove("drag-hover");
+    state.dragDepth = 0;
+    el.dropOverlay.classList.remove("active");
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) uploadCustomAudio(file);
+  });
+
+  el.btnCusPlaySel.addEventListener("click", () => {
+    if (!state.customUpload) return;
+    const s = Math.round(state.customUpload.selStart);
+    const e = Math.round(state.customUpload.selEnd);
+    playClipAudio(`/api/patch/custom/upload/${encodeURIComponent(state.customUpload.upload_id)}/audio?start_ms=${s}&end_ms=${e}`);
+  });
+  el.cusTextInput.addEventListener("blur", previewCustomPinyin);
+  el.cusTextInput.addEventListener("input", () => {
+    clearTimeout(state.cusPinyinTimer);
+    state.cusPinyinTimer = setTimeout(previewCustomPinyin, 350);
+  });
+  el.cusWeightRange.addEventListener("input", syncCusWeightUI);
+  el.cusWeightPresets.querySelectorAll("[data-weight]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      el.cusWeightRange.value = btn.dataset.weight;
+      syncCusWeightUI();
+    });
+  });
+  el.btnCusCreate.addEventListener("click", createCustomClip);
+
+  el.btnExportPatch.addEventListener("click", exportPatch);
+  el.btnImportPatch.addEventListener("click", () => el.patchFileInput.click());
+  el.patchFileInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) importPatchFile(file);
+  });
+  el.btnClearAllPatch.addEventListener("click", clearAllPatches);
+
+  // Global drag & drop router
+  const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+  window.addEventListener("dragenter", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    state.dragDepth += 1;
+    if (state.activeTab === "patch") {
+      el.dropOverlayTitle.textContent = "松开以导入音频或补丁包";
+      el.dropOverlaySub.textContent = "音频文件（WAV/OGG/FLAC/MP3）用于新增语音；.huozi-patch.zip 用于导入补丁";
+    } else {
+      el.dropOverlayTitle.textContent = "松开以导入语音包";
+      el.dropOverlaySub.textContent = "支持标准 .huozi.zip 或 .zip 语音包文件（.huozi-patch.zip 将作为补丁导入）";
+    }
+    el.dropOverlay.classList.add("active");
+  });
+  window.addEventListener("dragover", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  });
+  window.addEventListener("dragleave", (e) => {
+    if (!hasFiles(e)) return;
+    state.dragDepth = Math.max(0, state.dragDepth - 1);
+    if (state.dragDepth === 0) el.dropOverlay.classList.remove("active");
+  });
+  window.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    state.dragDepth = 0;
+    el.dropOverlay.classList.remove("active");
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!file) return;
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".huozi-patch.zip")) {
+      importPatchFile(file);
+    } else if (/\.(wav|ogg|flac|mp3)$/.test(lower)) {
+      switchTab("patch");
+      uploadCustomAudio(file);
+    } else {
+      importPackFile(file);
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (state.activeTab === "synth" && !el.playerCard.classList.contains("hidden")) {
+      drawWaveform();
+    } else if (state.activeTab === "editor" && state.selectedClip) {
+      edTrimmer.draw();
+    } else if (state.activeTab === "patch" && state.customUpload) {
+      cusTrimmer.draw();
+    }
+  });
+
+  /* Init */
+  updateOverrideHint();
+  Promise.all([loadHealth(), loadVoicepacks()]);
+})();
+</script>
+</body>
+</html>

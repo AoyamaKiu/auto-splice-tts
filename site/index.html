@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>auto-splice-tts · 自动切片活字印刷 TTS 试听页</title>
+<style>
+  :root {
+    --bg: #F7F7F5;
+    --surface: #FFFFFF;
+    --surface-subtle: #F2F2EE;
+    --border: #E4E4DF;
+    --border-strong: #CECEC7;
+    --text: #1C1F23;
+    --text-secondary: #636A73;
+    --text-muted: #8B929B;
+    --accent: #2563EB;
+    --accent-hover: #1D4ED8;
+    --accent-soft: #EFF4FF;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  a:hover { color: var(--accent-hover); text-decoration: underline; }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 36px 20px 64px;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .brand .subtitle {
+    margin: 6px 0 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .btn:hover {
+    text-decoration: none;
+    border-color: var(--text-muted);
+    background: var(--surface-subtle);
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+  }
+  .btn-primary:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+    color: #FFFFFF;
+  }
+
+  .notice {
+    margin-top: 20px;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+
+  section {
+    margin-top: 32px;
+  }
+
+  .section-title {
+    margin: 0 0 14px;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .features {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+  }
+
+  .feature-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+
+  .feature-card h3 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .feature-card p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+
+  .demo-list {
+    display: grid;
+    gap: 14px;
+  }
+
+  .demo-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+  }
+
+  .demo-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .demo-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .demo-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .demo-text {
+    margin: 0 0 14px;
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+
+  .tracks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+
+  .track-box {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+  }
+
+  .track-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .track-path {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+
+  audio {
+    width: 100%;
+    height: 36px;
+    display: block;
+  }
+
+  .placeholder-msg {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  .hidden { display: none !important; }
+
+  .hint-box {
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 12.5px;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+
+  footer {
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 12.5px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>auto-splice-tts</h1>
+        <p class="subtitle">自动切片活字印刷 TTS 工具箱 · 零外部依赖静态试听展示页</p>
+      </div>
+      <div class="header-actions">
+        <a class="btn btn-primary" href="https://github.com/AoyamaKiu/auto-splice-tts" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+        <a class="btn" href="https://github.com/AoyamaKiu/auto-splice-tts/blob/main/WORKFLOW.md" target="_blank" rel="noopener noreferrer">构建工作流</a>
+        <a class="btn" href="https://github.com/AoyamaKiu/auto-splice-tts/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">补丁指南</a>
+      </div>
+    </header>
+
+    <div class="notice">
+      本仓库仅开源工具程序与多智能体构建工作流，不包含任何受版权保护的第三方音视频素材或预制语音包。代码与文档由 AI 辅助制作，协议为
+      <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener noreferrer">MIT + NO CLAUDE License (MITNC-1.0)</a>。
+    </div>
+
+    <section>
+      <h2 class="section-title">核心特性</h2>
+      <div class="features">
+        <div class="feature-card">
+          <h3>双层音库检索</h3>
+          <p>支持带声调单字索引与 2–4 字纯拼音连续词组贪心匹配，兼顾连读自然度与覆盖率。</p>
+        </div>
+        <div class="feature-card">
+          <h3>英文自然拼读</h3>
+          <p>内置热词直通、缩写拼读与 Phonics 兜底规则，自动将英文词转换为中文拼音序列。</p>
+        </div>
+        <div class="feature-card">
+          <h3>动态切片拼接</h3>
+          <p>基于 44.1kHz OGG/Vorbis 音频按毫秒级时间戳裁切拼接，支持交叉淡化与方言模糊音回退。</p>
+        </div>
+        <div class="feature-card">
+          <h3>桌面端与补丁层</h3>
+          <p>提供 PyWebView 独立窗口与开放 REST API，支持导出「.huozi-patch.zip」实现社区共创。</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="section-title">对比试听示例</h2>
+      <div id="demoList" class="demo-list"></div>
+      <div class="hint-box">
+        配置方式：将示例音频放入 <code>site/demos/</code> 目录，并在 <code>site/demos/manifest.json</code> 中填入对应路径，或直接编辑本页脚本顶部的 <code>DEFAULT_DEMOS</code> 数组。音频尚未放入时，卡片自动显示「待放入示例音频」。
+      </div>
+    </section>
+
+    <footer>
+      <span>作者：青山奇宇（AoyamaKiu） · 本仓库代码与文档由 AI 辅助制作</span>
+      <span>部署目标：GitHub Pages 静态托管</span>
+    </footer>
+  </div>
+
+<script>
+  // 默认试听列表骨架：若存在 site/demos/manifest.json 则自动优先覆盖
+  const DEFAULT_DEMOS = [
+    {
+      id: "demo-01",
+      title: "带调词组与纯单字对比",
+      tag: "连读自然度",
+      text: "对比 2–4 字连续词组贪心匹配与纯单字活字印刷的拼接听感。",
+      tracks: [
+        { label: "带调词组模式（tonal）", src: "demos/01_phrase_tonal.ogg" },
+        { label: "纯单字模式（off）", src: "demos/01_char_only.ogg" }
+      ]
+    },
+    {
+      id: "demo-02",
+      title: "带调模式与无调谐音对比",
+      tag: "谐音整活",
+      text: "展示相同文本在「带调拼音词组」与「无调谐音整活」下的风格差异。",
+      tracks: [
+        { label: "带调词组（tonal）", src: "demos/02_tonal.ogg" },
+        { label: "无调谐音（toneless）", src: "demos/02_toneless.ogg" }
+      ]
+    },
+    {
+      id: "demo-03",
+      title: "中英混读与自然拼读兜底",
+      tag: "英文谐音",
+      text: "展示热词直通、缩写拼读及 Phonics 规则处理中英混合文本的效果。",
+      tracks: [
+        { label: "合成示例音频", src: "demos/03_en_phonics.ogg" }
+      ]
+    }
+  ];
+
+  function createElement(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = text;
+    return el;
+  }
+
+  function renderDemos(demos) {
+    const container = document.getElementById("demoList");
+    container.innerHTML = "";
+
+    demos.forEach((demo) => {
+      const card = createElement("article", "demo-card");
+
+      const header = createElement("div", "demo-header");
+      header.appendChild(createElement("h3", "demo-title", demo.title || "试听示例"));
+      if (demo.tag) {
+        header.appendChild(createElement("span", "demo-tag", demo.tag));
+      }
+      card.appendChild(header);
+
+      if (demo.text) {
+        card.appendChild(createElement("p", "demo-text", demo.text));
+      }
+
+      const tracksGrid = createElement("div", "tracks");
+      const tracks = Array.isArray(demo.tracks) ? demo.tracks : [];
+
+      tracks.forEach((track) => {
+        const box = createElement("div", "track-box");
+        const labelRow = createElement("div", "track-label");
+        labelRow.appendChild(createElement("span", "", track.label || "示例音轨"));
+        if (track.src) {
+          labelRow.appendChild(createElement("span", "track-path", track.src));
+        }
+        box.appendChild(labelRow);
+
+        const placeholder = createElement(
+          "p",
+          "placeholder-msg",
+          "待放入示例音频：" + (track.src || "demos/未配置路径")
+        );
+
+        if (!track.src) {
+          box.appendChild(placeholder);
+        } else {
+          const audio = document.createElement("audio");
+          audio.controls = true;
+          audio.preload = "metadata";
+          audio.src = track.src;
+
+          audio.addEventListener("error", () => {
+            audio.classList.add("hidden");
+            placeholder.classList.remove("hidden");
+          });
+          audio.addEventListener("loadedmetadata", () => {
+            audio.classList.remove("hidden");
+            placeholder.classList.add("hidden");
+          });
+
+          // 初始先隐藏提示；若静态文件不存在触发 error 后切换为占位提示
+          placeholder.classList.add("hidden");
+          box.appendChild(audio);
+          box.appendChild(placeholder);
+        }
+
+        tracksGrid.appendChild(box);
+      });
+
+      card.appendChild(tracksGrid);
+      container.appendChild(card);
+    });
+  }
+
+  async function init() {
+    let demos = DEFAULT_DEMOS;
+    try {
+      const resp = await fetch("demos/manifest.json", { cache: "no-store" });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data) && data.length > 0) {
+          demos = data;
+        } else if (data && Array.isArray(data.demos) && data.demos.length > 0) {
+          demos = data.demos;
+        }
+      }
+    } catch (_) {
+      // 未提供 manifest.json 或本地 file:// 打开时使用 DEFAULT_DEMOS
+    }
+    renderDemos(demos);
+  }
+
+  init();
+</script>
+</body>
+</html>

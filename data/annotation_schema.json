@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Helium Audio Segment Annotation Schema",
+  "description": "Schema for Gemini Helium multimodal listeners to annotate dry vocal segments for Mandarin OpenUtau voicebank construction.",
+  "type": "object",
+  "required": ["annotations"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "default": "1.0"
+    },
+    "annotator": {
+      "type": "string",
+      "description": "Identifier of the Helium listener or batch."
+    },
+    "annotations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["segment_id", "usable", "quality_rating", "transcript_zh"],
+        "properties": {
+          "segment_id": {
+            "type": "string",
+            "description": "Segment ID matching work/segments_manifest.json (e.g., EP1_seg_0001)."
+          },
+          "wav_path": {
+            "type": "string",
+            "description": "Path to the segment WAV file (optional if segment_id is in segments_manifest.json)."
+          },
+          "usable": {
+            "type": "boolean",
+            "description": "true if clean enough for voicebank slicing; false if laughter, clipping, heavy noise/BGM, or mumbled."
+          },
+          "quality_rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "1=unusable, 2=poor, 3=acceptable, 4=good, 5=excellent (clean, steady pitch, clear articulation)."
+          },
+          "reject_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["laughter", "clipping", "bgm_leak", "noise", "unclear", "overlap", "silence", "other"]
+            },
+            "description": "Reasons for rejection when usable is false (or minor issues when usable is true)."
+          },
+          "transcript_zh": {
+            "type": "string",
+            "description": "Verbatim spoken Chinese characters heard in the segment, without punctuation. Empty string if usable is false."
+          },
+          "pinyin": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]+$"
+            },
+            "description": "Optional toneless lowercase pinyin per character (use lv/nv/lve/nve for ü). If omitted, aligner derives it from transcript_zh."
+          },
+          "highlight_indices": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "0-based character indices in transcript_zh that have the fullest, steadiest, cleanest pronunciation."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Optional brief remarks on pronunciation or audio artifacts."
+          }
+        }
+      }
+    }
+  }
+}
