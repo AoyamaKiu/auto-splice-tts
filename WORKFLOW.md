@@ -40,6 +40,19 @@ flowchart LR
 | `Verifier` | 独立执行接口契约测试、音频可播放性校验与端到端联调 | 只读验证与测试报告 |
 | `Stall Monitor` | 定时巡检长时间无响应节点并上报阻塞告警 | 仅在检测到卡顿时发帖 |
 
+## 核心工具链
+
+整套流水线将「重型建库阶段」与「轻量运行阶段」解耦，各环节使用的核心工具如下：
+
+| 环节 | 工具与库 | 用途说明 |
+| :--- | :--- | :--- |
+| 多智能体编排 | `AGY（Antigravity）/swarm` | 提供共享消息板、角色隔离、并行派发与卡顿监控 |
+| 多模态听写 | 原生多模态大模型（如 Gemini Helium） | 直接读取分段音频输出带实际读音的 JSON 标注，替代易错的传统 ASR（自动语音识别） |
+| 人声分离 | `UVR5`（`audio-separator` + `UVR-MDX-NET-Inst_HQ_3.onnx`） | 从含背景音乐与游戏音效的原始视频中提取干净人声 |
+| 音频处理与压缩 | `FFmpeg`、`soundfile`、`numpy` | 执行静音切段、44.1kHz 单声道 OGG/Vorbis（`-q:a 4.0`）压缩与毫秒级动态切片 |
+| 强制对齐与拼音 | `PyTorch`、`torchaudio`（`MMS_FA`）、`pypinyin` | 在本地 GPU（CUDA）上计算字级起止时间戳，配合能量梯度精修边界 |
+| 桌面端与打包 | `PyWebView`、`PyInstaller` | 提供独立桌面窗口与开放 REST API，打包时剥离 `torch` 仅保留轻量运行时依赖 |
+
 ## 五阶段音库流水线
 
 整套音库构建流程按 5 个阶段递进流转：
@@ -85,9 +98,73 @@ flowchart TD
 
 ### 桌面端微调与补丁闭环
 
-构建完成的索引与 OGG 音频打包为外挂语音包，载入 `Huozi TTS` 桌面端试听与微调。
+构建完成的索引与 OGG 音频打包为外挂语音包，载入 `auto-splice-tts` 桌面端试听与微调。
 
 用户的裁切、改拼音、权重调整与新增切片均写入独立补丁层，可通过 `.huozi-patch.zip` 导出并合入主库，形成持续迭代闭环。
+
+## 仓库初始化与建库步骤
+
+复现本工作流或基于自有合法素材构建新语音包时，可按以下步骤初始化仓库并推进流程。
+
+### 初始化代码仓库
+
+1. 克隆本仓库作为模板，或在本地新建空仓库并复制 `src/`、`scripts/`、`data/` 与配置文件：
+
+   ```powershell
+   git clone https://github.com/AoyamaKiu/auto-splice-tts.git
+   cd auto-splice-tts
+   ```
+
+2. 核对 `.gitignore`，确保以下目录与文件类型始终处于忽略状态，防止原始音视频、模型缓存与语音包误提交至 Git：
+   - 运行与构建目录：`.venv/`、`.cache/`、`work/`、`output/`、`voicepacks/`、`dist/`、`build/`
+   - 媒体与模型权重：`*.mp4`、`*.wav`、`*.ogg`、`*.mp3`、`*.flac`、`*.zip`、`*.onnx`、`*.pth`
+
+3. 将待处理的原始视频或干声文件放在仓库外的独立素材目录，保持代码仓库精简。
+
+### 配置建库与分离环境
+
+1. 创建虚拟环境并安装完整建库依赖（仅运行桌面端时安装 `requirements-runtime.txt` 即可）：
+
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+
+2. 确保系统 `PATH` 中包含 `ffmpeg`，并准备 `UVR5` 分离环境（`audio-separator` 与 `UVR-MDX-NET-Inst_HQ_3.onnx` 模型）。
+3. 通过环境变量注入本地素材与模型路径，避免在脚本中硬编码本机绝对路径：
+
+   ```powershell
+   $env:HUOZI_SOURCE_DIR = "D:\path\to\raw_videos"
+   $env:UVR_BRIDGE_DIR   = "D:\path\to\uvr_env"
+   $env:UVR_MODEL_DIR    = "D:\path\to\uvr_models"
+   ```
+
+### 执行五阶段构建流程
+
+1. **预处理与压缩**：依次执行人声提取、静音切段与 OGG 压缩，生成分段清单：
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m src.preprocess.extract_vocals
+   .\.venv\Scripts\python.exe -m src.preprocess.segment_audio
+   .\.venv\Scripts\python.exe -m src.preprocess.compress_segments
+   ```
+
+2. **多模态并发听写**：在 AGY 中通过 `/swarm` 启动多实例听写节点，按分段清单并行读取 OGG 音频，输出符合 `data/annotation_schema.json` 规范的标注 JSON 至 `work/annotations/`。
+3. **强制对齐与建库**：在本地 GPU 上执行强制对齐，并构建单字与连续词组索引：
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m src.aligner.slice_aligner --no-write-wav
+   .\.venv\Scripts\python.exe -m src.huozi.build_tonal_bank
+   .\.venv\Scripts\python.exe -m src.huozi.build_phrase_bank
+   ```
+
+4. **打包外挂语音包**：将过滤黑名单、固化裁切后的索引与引用到的 OGG 打包为标准语音包：
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m src.huozi.pack_voicepack --pack-id my_voice_v1
+   ```
+
+   预期结果：在 `voicepacks/my_voice_v1/` 生成本地可用目录，并在 `dist/voicepacks/my_voice_v1.huozi.zip` 生成可独立分享的压缩包。
 
 ## 轻量模型工程约束
 
