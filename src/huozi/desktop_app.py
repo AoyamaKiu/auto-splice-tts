@@ -8,6 +8,7 @@ import json
 import mimetypes
 import re
 import socket
+import sys
 import threading
 import urllib.parse
 import webbrowser
@@ -19,7 +20,7 @@ from typing import Any
 
 from pypinyin import Style, pinyin as pypinyin_func
 
-from .build_tonal_bank import normalize_tonal_pinyin
+from .runtime_utils import normalize_tonal_pinyin
 from .patch_manager import (
     PatchManager,
     compute_peaks,
@@ -30,16 +31,29 @@ from .synthesize import encode_audio_bytes
 from .voicepack_manager import DEFAULT_VOICEPACKS_DIR, VoicepackManager
 
 APP_VERSION = "1.1.0"
-DEFAULT_UI_DIR = Path(__file__).resolve().parent / "ui"
+
+
+def _resolve_default_ui_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            cand = Path(meipass) / "src" / "huozi" / "ui"
+            if cand.exists():
+                return cand
+        return Path(sys.executable).resolve().parent / "src" / "huozi" / "ui"
+    return Path(__file__).resolve().parent / "ui"
+
+
+DEFAULT_UI_DIR = _resolve_default_ui_dir()
 
 
 def _build_openapi_spec(port: int) -> dict[str, Any]:
     return {
         "openapi": "3.0.3",
         "info": {
-            "title": "Huozi TTS Local API",
+            "title": "auto-splice-tts Local API",
             "version": APP_VERSION,
-            "description": "Local REST API for Huozi movable-type Mandarin TTS synthesis, voicepack management, and non-destructive user patch editing.",
+            "description": "Local REST API for auto-splice-tts movable-type Mandarin synthesis, voicepack management, and non-destructive user patch editing.",
         },
         "servers": [{"url": f"http://127.0.0.1:{port}"}],
         "paths": {
@@ -327,10 +341,35 @@ class HuoziRequestHandler(BaseHTTPRequestHandler):
                 q = _qs_str("q", "")
                 kind = _qs_str("kind", "all")
                 modified_only = _qs_str("modified_only", "0") in ("1", "true", "True")
+                syllable = _qs_str("syllable", "")
                 limit = _qs_int("limit", 60)
                 offset = _qs_int("offset", 0)
-                total, items = synth.list_clips(q=q, kind=kind, modified_only=modified_only, limit=limit, offset=offset)
+                total, items = synth.list_clips(
+                    q=q, kind=kind, modified_only=modified_only, syllable=syllable, limit=limit, offset=offset
+                )
                 self._send_json(200, {"ok": True, "total": total, "items": items})
+                return
+
+            if path == "/api/clips/groups":
+                _, _, synth = self._require_active()
+                kind = _qs_str("kind", "all")
+                group_by = _qs_str("group_by", "base")
+                groups = synth.list_clip_groups(kind=kind, group_by=group_by)
+                self._send_json(200, {"ok": True, "groups": groups})
+                return
+
+            if path == "/api/clips/random":
+                _, _, synth = self._require_active()
+                q = _qs_str("q", "")
+                kind = _qs_str("kind", "all")
+                modified_only = _qs_str("modified_only", "0") in ("1", "true", "True")
+                syllable = _qs_str("syllable", "")
+                excl_raw = _qs_str("exclude", "")
+                excl = {x.strip() for x in excl_raw.split(",") if x.strip()}
+                item = synth.pick_random_clip(
+                    kind=kind, modified_only=modified_only, syllable=syllable, q=q, exclude_ids=excl
+                )
+                self._send_json(200, {"ok": True, "item": item})
                 return
 
             if path == "/api/patch/summary":
@@ -660,8 +699,12 @@ class DesktopJsApi:
         self._manager = manager
         self._patch_manager = patch_manager
         self._window: Any = None
-        default_out = Path(__file__).resolve().parents[2] / "output" / "huozi_out"
-        self._last_dir: Path = default_out if default_out.exists() else Path.cwd()
+        if getattr(sys, "frozen", False):
+            default_out = Path(sys.executable).resolve().parent
+        else:
+            cand_out = Path(__file__).resolve().parents[2] / "output" / "huozi_out"
+            default_out = cand_out if cand_out.exists() else Path.cwd()
+        self._last_dir: Path = default_out
 
     def attach_window(self, window: Any) -> None:
         self._window = window
@@ -808,7 +851,7 @@ def main() -> None:
 
         js_api = DesktopJsApi(manager=manager, patch_manager=patch_manager)
         window = webview.create_window(
-            "活字印刷 · Huozi TTS",
+            "auto-splice-tts · 自动切片活字印刷 TTS",
             url,
             width=1060,
             height=760,

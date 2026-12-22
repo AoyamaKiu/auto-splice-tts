@@ -3,16 +3,25 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import subprocess
 import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-ENTRY_SCRIPT = PROJECT_ROOT / "src" / "huozi" / "desktop_app.py"
+ENTRY_SCRIPT = PROJECT_ROOT / "scripts" / "portable_entry.py"
 UI_DIR = PROJECT_ROOT / "src" / "huozi" / "ui"
 DEFAULT_DIST_DIR = PROJECT_ROOT / "dist" / "portable"
 DEFAULT_BUILD_DIR = PROJECT_ROOT / "build" / "portable"
-APP_NAME = "HuoziTTS"
+APP_NAME = "AutoSpliceTTS"
+
+REQUIRED_MODULES = [
+    ("numpy", "numpy"),
+    ("soundfile", "soundfile"),
+    ("pypinyin", "pypinyin"),
+    ("webview", "pywebview"),
+    ("PyInstaller", "pyinstaller"),
+]
 
 EXCLUDED_MODULES = [
     "torch",
@@ -33,18 +42,39 @@ EXCLUDED_MODULES = [
     "tkinter",
 ]
 
-README_TEXT = """活字印刷 · Huozi TTS 便携版
-==========================
+README_TEXT = """auto-splice-tts（自动切片活字印刷 TTS 便携版）
+==============================================
+
+项目仓库：https://github.com/AoyamaKiu/auto-splice-tts
+开源协议：MIT + NO CLAUDE License (MITNC-1.0)
+
+示例语音包获取（外部网盘）：
+https://drive.google.com/drive/folders/1c0ca-MoTuG5wNaFLGGsIJbVykwR9ikhm?usp=sharing
+（外部语音包仅供粉丝同好非商用学习与娱乐交流，不随程序分发；若涉版权请通过 GitHub Issue 联系移除。）
 
 启动方式：
-1. 将语音包压缩包（如 zimin_v1.huozi.zip）放入本目录的 voicepacks/ 或启动后直接拖入窗口导入。
-2. 双击 HuoziTTS.exe 即可启动桌面应用。
+1. 从上方网盘下载语音包压缩包（如 zimin_v1.huozi.zip），放入本目录的 voicepacks/ 或启动后直接拖入窗口导入。
+2. 双击 AutoSpliceTTS.exe 即可启动桌面应用。
 3. 命令行参数（可选）：
-   - 无窗口仅启动本地 API：HuoziTTS.exe --headless --port 8765
-   - 使用系统浏览器打开：HuoziTTS.exe --browser
-   - 指定语音包目录：HuoziTTS.exe --voicepacks-dir D:\\path\\to\\voicepacks
+   - 无窗口仅启动本地 API：AutoSpliceTTS.exe --headless --port 8765
+   - 使用系统浏览器打开：AutoSpliceTTS.exe --browser
+   - 指定语音包目录：AutoSpliceTTS.exe --voicepacks-dir D:\\path\\to\\voicepacks
    - 本地接口文档：http://127.0.0.1:8765/api/openapi.json
 """
+
+
+def check_required_modules() -> None:
+    missing: list[str] = []
+    for mod_name, pkg_name in REQUIRED_MODULES:
+        try:
+            importlib.import_module(mod_name)
+        except Exception:
+            missing.append(pkg_name)
+    if missing:
+        raise SystemExit(
+            f"Missing required build/runtime packages in {sys.executable}: {', '.join(missing)}\n"
+            f"Install with: uv pip install --python \"{sys.executable}\" {' '.join(missing)}"
+        )
 
 
 def build_pyinstaller_cmd(
@@ -72,10 +102,28 @@ def build_pyinstaller_cmd(
         str(PROJECT_ROOT),
         "--add-data",
         f"{UI_DIR}{sep}src/huozi/ui",
+        "--add-data",
+        f"{PROJECT_ROOT / 'data' / 'zh_syllables.json'}{sep}data",
+        "--collect-all",
+        "pypinyin",
         "--collect-all",
         "soundfile",
-        "--collect-data",
+        "--collect-all",
+        "webview",
+        "--collect-all",
+        "pythonnet",
+        "--collect-all",
+        "clr_loader",
+        "--hidden-import",
         "pypinyin",
+        "--hidden-import",
+        "clr",
+        "--hidden-import",
+        "pythonnet",
+        "--hidden-import",
+        "clr_loader",
+        "--hidden-import",
+        "src.huozi.desktop_app",
     ]
     if not console:
         cmd.append("--noconsole")
@@ -101,19 +149,14 @@ def main() -> None:
     if args.dry_run:
         print("DRY RUN — PyInstaller command:")
         print(" ".join(f'"{c}"' if " " in c else c for c in cmd))
-        print(f"Post-build actions:")
+        print("Post-build actions:")
         print(f"  1. Create empty directory: {bundle_dir / 'voicepacks'}")
         print(f"  2. Write startup guide:    {bundle_dir / 'README.txt'}")
         return
 
-    try:
-        subprocess.run([sys.executable, "-m", "PyInstaller", "--version"], check=True, capture_output=True)
-    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
-        raise SystemExit(
-            "PyInstaller is not installed in this environment. "
-            "Install it with: uv pip install pyinstaller"
-        ) from exc
-
+    check_required_modules()
+    if not ENTRY_SCRIPT.exists():
+        raise SystemExit(f"Missing entry script: {ENTRY_SCRIPT}")
     if not UI_DIR.exists():
         raise SystemExit(f"Missing UI directory: {UI_DIR}")
 
@@ -128,7 +171,6 @@ def main() -> None:
     readme_path = bundle_dir / "README.txt"
     readme_path.write_text(README_TEXT, encoding="utf-8")
 
-    # Remove any accidental stray files if staging left anything behind
     print(f"Portable build ready: {bundle_dir}")
     print(f"Empty voicepacks dir: {vp_dir}")
     print(f"Startup guide:        {readme_path}")

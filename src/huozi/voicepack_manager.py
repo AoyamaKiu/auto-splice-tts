@@ -6,6 +6,7 @@ import io
 import json
 import re
 import shutil
+import sys
 import tempfile
 import threading
 import zipfile
@@ -14,7 +15,14 @@ from typing import Any
 
 from .synthesize import HuoziSynthesizer
 
-DEFAULT_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+def _resolve_project_root() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[2]
+
+
+DEFAULT_PROJECT_ROOT = _resolve_project_root()
 DEFAULT_VOICEPACKS_DIR = DEFAULT_PROJECT_ROOT / "voicepacks"
 DEFAULT_DEV_BANK_DIR = DEFAULT_PROJECT_ROOT / "output" / "huozi_bank"
 

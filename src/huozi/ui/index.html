@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>活字印刷 · Huozi TTS</title>
+<title>auto-splice-tts · 自动切片活字印刷 TTS</title>
 <style>
   :root {
     --bg: #F7F7F5;
@@ -1078,6 +1078,95 @@
     .hist-dur, .hist-fmt { display: none; }
     .custom-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   }
+  .syl-panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+    padding: 8px;
+    margin-bottom: 10px;
+  }
+  .syl-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .az-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-bottom: 6px;
+  }
+  .az-btn {
+    padding: 1px 5px;
+    font-size: 11px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-family: var(--mono);
+  }
+  .az-btn:hover, .az-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .syl-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-height: 150px;
+    overflow-y: auto;
+  }
+  .syl-chip {
+    padding: 2px 7px;
+    font-size: 11.5px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    font-family: var(--mono);
+  }
+  .syl-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .syl-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .syl-chip .cnt { opacity: 0.72; font-size: 10.5px; margin-left: 3px; }
+  .syl-active-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px;
+    margin-bottom: 8px;
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    border: 1px solid #BFDBFE;
+    font-size: 12px;
+    color: var(--accent-hover);
+  }
+  .kbd-bar {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .kbd-bar kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 1px 5px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text-secondary);
+  }
 </style>
 </head>
 <body>
@@ -1085,7 +1174,7 @@
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand-group">
-      <h1 class="brand-title">活字印刷 · Huozi TTS</h1>
+      <h1 class="brand-title">auto-splice-tts</h1>
       <span class="brand-sep"></span>
       <select id="packSelect" class="pack-select" aria-label="选择语音包" disabled>
         <option value="">正在加载…</option>
@@ -1257,7 +1346,7 @@
       <!-- Left: Search & Clip List -->
       <aside class="card clip-sidebar">
         <div class="search-row">
-          <input type="text" id="clipSearchInput" class="input-text" placeholder="搜索字词 / 拼音 / ID">
+          <input type="text" id="clipSearchInput" class="input-text" placeholder="多关键词空格检索（如 EP1 da4 / SU / 啊）">
           <button type="button" id="btnClipSearch" class="btn btn-sm">查找</button>
         </div>
         <div class="filter-row">
@@ -1270,6 +1359,25 @@
             <input type="checkbox" id="clipModifiedOnly">
             仅看已修改
           </label>
+        </div>
+        <div class="filter-row" style="margin-top:6px;">
+          <button type="button" id="btnToggleSyl" class="btn btn-sm">按音节分类</button>
+          <button type="button" id="btnRandomClip" class="btn btn-sm" title="快捷键 R：随机不重复抽查">随机抽查 (R)</button>
+        </div>
+        <div id="sylActiveBar" class="syl-active-bar hidden">
+          <span>当前音节：<strong id="sylActiveName" class="input-mono"></strong></span>
+          <button type="button" id="btnClearSyl" class="btn btn-sm btn-ghost" style="padding:1px 6px;font-size:11px;">清除</button>
+        </div>
+        <div id="sylPanel" class="syl-panel hidden">
+          <div class="syl-panel-head">
+            <span>音节索引</span>
+            <select id="sylGroupBy" class="input-select" style="padding:2px 6px;font-size:11.5px;">
+              <option value="base">无调音节</option>
+              <option value="tone">带调音节</option>
+            </select>
+          </div>
+          <div id="azBar" class="az-bar"></div>
+          <div id="sylGrid" class="syl-grid"></div>
         </div>
         <div id="clipList" class="clip-list">
           <div class="list-empty">正在加载词库…</div>
@@ -1315,9 +1423,17 @@
             <div class="trimmer-footer">
               <span id="edCtxReadout" class="num"></span>
               <div class="trimmer-btns">
-                <button type="button" id="btnEdPlaySel" class="btn btn-sm">试听选中区间</button>
-                <button type="button" id="btnEdPlayCtx" class="btn btn-sm">试听完整上下文</button>
+                <button type="button" id="btnEdPlaySel" class="btn btn-sm">试听选中区间 (Space)</button>
+                <button type="button" id="btnEdPlayCtx" class="btn btn-sm">试听完整上下文 (C)</button>
               </div>
+            </div>
+            <div class="kbd-bar">
+              <span><kbd>Space</kbd> 试听选区</span>
+              <span><kbd>C</kbd> 试听上下文</span>
+              <span><kbd>S</kbd> 保存</span>
+              <span><kbd>D</kbd> 禁用并下一条</span>
+              <span><kbd>←</kbd><kbd>→</kbd> 上/下一条</span>
+              <span><kbd>R</kbd> 随机抽查</span>
             </div>
           </div>
 
@@ -1518,6 +1634,10 @@
     clipItems: [],
     clipTotal: 0,
     clipOffset: 0,
+    clipSyllable: "",
+    clipGroups: [],
+    clipAzLetter: "",
+    randomSeenIds: new Set(),
     selectedClip: null,
     edDisabled: false,
     edWaveform: { ctxStart: 0, ctxEnd: 1000, selStart: 0, selEnd: 1000, peaks: [] },
@@ -1591,6 +1711,15 @@
     btnClipSearch: $("btnClipSearch"),
     clipKindFilter: $("clipKindFilter"),
     clipModifiedOnly: $("clipModifiedOnly"),
+    btnToggleSyl: $("btnToggleSyl"),
+    btnRandomClip: $("btnRandomClip"),
+    sylActiveBar: $("sylActiveBar"),
+    sylActiveName: $("sylActiveName"),
+    btnClearSyl: $("btnClearSyl"),
+    sylPanel: $("sylPanel"),
+    sylGroupBy: $("sylGroupBy"),
+    azBar: $("azBar"),
+    sylGrid: $("sylGrid"),
     clipList: $("clipList"),
     clipTotalLabel: $("clipTotalLabel"),
     btnClipPrev: $("btnClipPrev"),
@@ -2538,6 +2667,7 @@
       q: el.clipSearchInput.value.trim(),
       kind: el.clipKindFilter.value,
       modified_only: el.clipModifiedOnly.checked ? "1" : "0",
+      syllable: state.clipSyllable || "",
       limit: String(CLIP_PAGE_SIZE),
       offset: String(state.clipOffset)
     });
@@ -2549,6 +2679,112 @@
     } catch (err) {
       el.clipList.innerHTML = `<div class="list-empty">加载失败：${err.message}</div>`;
       showToast(`读取词库失败：${err.message}`, true);
+    }
+  }
+
+  async function loadClipGroups() {
+    const params = new URLSearchParams({
+      kind: el.clipKindFilter.value,
+      group_by: el.sylGroupBy.value
+    });
+    try {
+      const data = await apiJson(`/api/clips/groups?${params.toString()}`);
+      state.clipGroups = Array.isArray(data.groups) ? data.groups : [];
+      renderSylGroups();
+    } catch (err) {
+      el.sylGrid.innerHTML = `<span class="form-hint">加载分组失败</span>`;
+    }
+  }
+
+  function renderSylGroups() {
+    const letters = Array.from(new Set(state.clipGroups.map((g) => g.letter))).sort();
+    el.azBar.innerHTML = "";
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = `az-btn${!state.clipAzLetter ? " active" : ""}`;
+    allBtn.textContent = "全部";
+    allBtn.addEventListener("click", () => {
+      state.clipAzLetter = "";
+      renderSylGroups();
+    });
+    el.azBar.appendChild(allBtn);
+    letters.forEach((lt) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `az-btn${state.clipAzLetter === lt ? " active" : ""}`;
+      b.textContent = lt;
+      b.addEventListener("click", () => {
+        state.clipAzLetter = state.clipAzLetter === lt ? "" : lt;
+        renderSylGroups();
+      });
+      el.azBar.appendChild(b);
+    });
+
+    el.sylGrid.innerHTML = "";
+    const filtered = state.clipAzLetter
+      ? state.clipGroups.filter((g) => g.letter === state.clipAzLetter)
+      : state.clipGroups;
+    filtered.forEach((g) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = `syl-chip${state.clipSyllable === g.key ? " active" : ""}`;
+      chip.innerHTML = `${g.key}<span class="cnt">(${g.total})</span>`;
+      chip.addEventListener("click", () => {
+        state.clipSyllable = state.clipSyllable === g.key ? "" : g.key;
+        syncSylActiveBar();
+        renderSylGroups();
+        loadClips(0);
+      });
+      el.sylGrid.appendChild(chip);
+    });
+  }
+
+  function syncSylActiveBar() {
+    if (state.clipSyllable) {
+      el.sylActiveName.textContent = state.clipSyllable;
+      el.sylActiveBar.classList.remove("hidden");
+    } else {
+      el.sylActiveBar.classList.add("hidden");
+    }
+  }
+
+  async function pickRandomClip() {
+    if (!state.packs.length) return;
+    const excl = Array.from(state.randomSeenIds).slice(-200).join(",");
+    const params = new URLSearchParams({
+      q: el.clipSearchInput.value.trim(),
+      kind: el.clipKindFilter.value,
+      modified_only: el.clipModifiedOnly.checked ? "1" : "0",
+      syllable: state.clipSyllable || "",
+      exclude: excl
+    });
+    try {
+      const data = await apiJson(`/api/clips/random?${params.toString()}`);
+      if (!data.item) {
+        showToast("当前筛选条件下没有可抽查的切片", true);
+        return;
+      }
+      state.randomSeenIds.add(data.item.id);
+      await openClipEditor(data.item.id);
+      showToast(`随机抽查：${data.item.text} (${clipPinyinText(data.item)})`);
+    } catch (err) {
+      showToast(`随机抽查失败：${err.message}`, true);
+    }
+  }
+
+  async function stepClipSelection(delta) {
+    if (!state.clipItems.length) return;
+    const activeId = state.selectedClip ? state.selectedClip.id : null;
+    const idx = state.clipItems.findIndex((x) => x.id === activeId);
+    const nextIdx = idx < 0 ? 0 : idx + delta;
+    if (nextIdx >= 0 && nextIdx < state.clipItems.length) {
+      await openClipEditor(state.clipItems[nextIdx].id);
+    } else if (nextIdx >= state.clipItems.length && state.clipOffset + CLIP_PAGE_SIZE < state.clipTotal) {
+      await loadClips(state.clipOffset + CLIP_PAGE_SIZE);
+      if (state.clipItems.length) await openClipEditor(state.clipItems[0].id);
+    } else if (nextIdx < 0 && state.clipOffset > 0) {
+      await loadClips(Math.max(0, state.clipOffset - CLIP_PAGE_SIZE));
+      if (state.clipItems.length) await openClipEditor(state.clipItems[state.clipItems.length - 1].id);
     }
   }
 
@@ -3162,10 +3398,60 @@
       loadClips(0);
     }
   });
-  el.clipKindFilter.addEventListener("change", () => loadClips(0));
+  el.clipKindFilter.addEventListener("change", () => {
+    loadClips(0);
+    if (!el.sylPanel.classList.contains("hidden")) loadClipGroups();
+  });
   el.clipModifiedOnly.addEventListener("change", () => loadClips(0));
+  el.btnToggleSyl.addEventListener("click", () => {
+    const willShow = el.sylPanel.classList.contains("hidden");
+    el.sylPanel.classList.toggle("hidden", !willShow);
+    if (willShow) loadClipGroups();
+  });
+  el.sylGroupBy.addEventListener("change", loadClipGroups);
+  el.btnClearSyl.addEventListener("click", () => {
+    state.clipSyllable = "";
+    syncSylActiveBar();
+    renderSylGroups();
+    loadClips(0);
+  });
+  el.btnRandomClip.addEventListener("click", pickRandomClip);
   el.btnClipPrev.addEventListener("click", () => loadClips(state.clipOffset - CLIP_PAGE_SIZE));
   el.btnClipNext.addEventListener("click", () => loadClips(state.clipOffset + CLIP_PAGE_SIZE));
+
+  // Editor keyboard shortcuts (inherited from Dev Studio)
+  window.addEventListener("keydown", async (e) => {
+    if (state.activeTab !== "editor") return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === " ") {
+      e.preventDefault();
+      el.btnEdPlaySel.click();
+    } else if (e.key === "c" || e.key === "C") {
+      e.preventDefault();
+      el.btnEdPlayCtx.click();
+    } else if (e.key === "s" || e.key === "S") {
+      e.preventDefault();
+      if (state.selectedClip) await saveClipPatch();
+    } else if (e.key === "d" || e.key === "D") {
+      e.preventDefault();
+      if (state.selectedClip) {
+        state.edDisabled = true;
+        syncEdWeightUI();
+        await saveClipPatch();
+        await stepClipSelection(1);
+      }
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      await stepClipSelection(-1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      await stepClipSelection(1);
+    } else if (e.key === "r" || e.key === "R") {
+      e.preventDefault();
+      await pickRandomClip();
+    }
+  });
 
   el.btnEdPlaySel.addEventListener("click", () => {
     if (!state.selectedClip) return;

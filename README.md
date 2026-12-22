@@ -22,6 +22,23 @@
 - **双模式运行入口**：内置 PyWebView 独立桌面窗口与本地开放 REST API，支持浏览器访问及无界面服务部署。
 - **非破坏式补丁闭环**：通过独立用户补丁层保存裁切、拼音覆盖、权重调节与新增语音，导出 `.huozi-patch.zip` 供社区共享与合入。
 
+## 语音包构建工作流
+
+本项目不仅包含轻量化桌面合成程序，还沉淀了一套基于 **AGY（Antigravity）`/swarm`** 多智能体协作机制的语音包自动化构建流水线，用于将大量原始视频切片转化为低体积、高覆盖率的带调音库：
+
+```mermaid
+flowchart LR
+    S1["1. 人声分离与切段<br/>UVR5 + 44.1kHz OGG"] --> S2["2. 多模态并发听写<br/>多 Worker 并行转写"]
+    S2 --> S3["3. GPU 强制对齐<br/>MMS_FA + 边界精修"]
+    S3 --> S4["4. 索引与词组构建<br/>带调单字 + 2-4字词组"]
+    S4 --> S5["5. 人工微调与合入<br/>补丁导出 + 社区共创"]
+```
+
+- **角色分工机制**：由统筹节点（Coordinator）负责任务拆分、契约制定与终审；多个轻量多模态节点并发完成音频听写与前端/脚本模块开发；对齐节点在本地 GPU 上执行毫秒级边界精修；独立验收节点（Verifier）负责端到端接口与数据核查。
+- **核心工程收益**：用原生多模态听写替代易错的传统 ASR（自动语音识别），结合 44.1kHz OGG/Vorbis 动态切片，可将小时级干声音库体积压缩近 10 倍，并通过前端补丁闭环持续迭代语音质量。
+
+完整的角色编排、五阶段命令与轻量模型防跑偏约束，见 [多智能体协作构建工作流（WORKFLOW.md）](WORKFLOW.md)。
+
 ## 快速上手
 
 ### 安装运行依赖
@@ -46,9 +63,16 @@
 
 ### 导入外挂语音包
 
-将合法获取的语音包压缩包（如 `demo_v1.huozi.zip`）放入 `voicepacks/` 目录，或启动应用后直接拖入桌面窗口。
+将语音包压缩包（如 `zimin_v1.huozi.zip`）放入 `voicepacks/` 目录，或启动应用后直接拖入桌面窗口。
 
 应用启动时自动扫描 `voicepacks/` 并加载可用语音包，不修改原始包体。
+
+#### 示例语音包获取（外部网盘）
+
+- **籽岷示例语音包（Google Drive）**：<https://drive.google.com/drive/folders/1c0ca-MoTuG5wNaFLGGsIJbVykwR9ikhm?usp=sharing>
+
+> [!NOTE]
+> 该外部语音包由作者基于公开切片二次剪辑整理，仅限粉丝同好非商用学习与娱乐交流，不随本仓库代码分发。若涉及原声权利人权益，请通过 GitHub Issue 联系，确认后立即移除链接。
 
 ### 启动桌面窗口
 
@@ -58,7 +82,7 @@
 .\.venv\Scripts\python.exe -m src.huozi.desktop_app
 ```
 
-预期结果：弹出 `Huozi TTS` 桌面窗口，同时在本地 `http://127.0.0.1:8765` 启动 REST API。如需改用系统浏览器访问，可追加 `--browser` 参数。
+预期结果：弹出 `auto-splice-tts` 桌面窗口，同时在本地 `http://127.0.0.1:8765` 启动 REST API。如需改用系统浏览器访问，可追加 `--browser` 参数。
 
 ### 启动无界面服务
 
@@ -79,7 +103,7 @@
 .\.venv\Scripts\python.exe scripts/build_portable.py
 ```
 
-预期结果：在 `dist/portable/HuoziTTS/` 生成 `HuoziTTS.exe`、空 `voicepacks/` 目录与启动说明文件。追加 `--dry-run` 可仅预览打包命令。
+预期结果：在 `dist/portable/AutoSpliceTTS/` 生成 `AutoSpliceTTS.exe`、空 `voicepacks/` 目录与启动说明文件。追加 `--dry-run` 可仅预览打包命令。
 
 ## 目录结构
 
@@ -88,14 +112,14 @@ auto-splice-tts/
 ├── data/                    # 标准音节表与标注 Schema
 ├── scripts/
 │   ├── build_portable.py    # Windows 便携版打包脚本
-│   └── merge_patch.py       # 社区补丁预览与合入工具
+│   ├── merge_patch.py       # 社区补丁预览与合入工具
+│   └── portable_entry.py    # PyInstaller 独立启动入口
 ├── site/
 │   └── index.html           # GitHub Pages 静态试听展示页骨架
 ├── src/
 │   ├── aligner/             # 强制对齐、边界精修与覆盖率统计
 │   ├── huozi/               # 合成引擎、桌面端、补丁管理与语音包加载器
 │   │   └── ui/              # 桌面端前端静态页面
-│   ├── packager/            # 候选对比拼接与 OpenUtau oto.ini 打包
 │   └── preprocess/          # 音轨提取、UVR5 人声分离、分段与 OGG 压缩
 ├── voicepacks/              # 外挂语音包目录（Git 忽略）
 ├── CONTRIBUTING.md          # 社区补丁提交与维护合入指南

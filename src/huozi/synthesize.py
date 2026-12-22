@@ -14,15 +14,16 @@ import numpy as np
 import soundfile as sf
 from pypinyin import Style, pinyin as pypinyin_func
 
-from ..aligner.slice_aligner import _normalize_slice, _trim_trailing_tail
-from .build_phrase_bank import normalize_phrase_tonal_key
-from .build_tonal_bank import (
+from .en_phonics import english_to_pinyin
+from .runtime_utils import (
     DEFAULT_APPROVED_PATH,
     DEFAULT_BLACKLIST_PATH,
     DEFAULT_CUSTOM_TRIMS_PATH,
+    _normalize_slice,
+    _trim_trailing_tail,
+    normalize_phrase_tonal_key,
     normalize_tonal_pinyin,
 )
-from .en_phonics import english_to_pinyin
 
 MODAL_CHAR_RELAX_SYLS = frozenset(
     {"a", "o", "e", "ei", "ao", "en", "ya", "wa", "yo", "la", "na", "ba", "ma", "hai", "he", "huo"}
@@ -609,11 +610,12 @@ class HuoziSynthesizer:
         q: str = "",
         kind: str = "all",
         modified_only: bool = False,
+        syllable: str = "",
         limit: int = 60,
         offset: int = 0,
     ) -> tuple[int, list[dict[str, Any]]]:
-        query = (q or "").strip().lower()
-        q_norm = query.replace(" ", "_")
+        tokens = [t for t in (q or "").strip().lower().split() if t]
+        syl_filter = (syllable or "").strip().lower()
         results: list[dict[str, Any]] = []
         for entry in self._clip_catalog.values():
             if kind in ("char", "phrase") and entry["kind"] != kind:
@@ -621,26 +623,71 @@ class HuoziSynthesizer:
             is_mod = bool(entry.get("is_modified", False))
             if modified_only and not is_mod:
                 continue
-            if query:
-                raw = entry["raw"]
+            raw = entry["raw"]
+            pt = str(raw.get("pinyin_tone") or "").lower()
+            pb = str(raw.get("pinyin_base") or "").lower()
+            if syl_filter:
+                if entry["kind"] == "char":
+                    if syl_filter != pb and syl_filter != pt:
+                        continue
+                else:
+                    parts_base = pb.split("_") if pb else []
+                    parts_tone = pt.split("_") if pt else []
+                    if syl_filter not in parts_base and syl_filter not in parts_tone:
+                        continue
+            if tokens:
                 cid = entry["id"].lower()
                 text = str(raw.get("char") if entry["kind"] == "char" else raw.get("source_zh") or "").lower()
-                pt = str(raw.get("pinyin_tone") or "").lower()
-                pb = str(raw.get("pinyin_base") or "").lower()
-                if (
-                    query not in cid
-                    and query not in text
-                    and query not in pt
-                    and q_norm not in pt
-                    and query not in pb
-                    and q_norm not in pb
-                ):
+                src_tag = str(raw.get("source_tag") or "").lower()
+                wav_p = str(raw.get("wav_path") or "").lower()
+                haystack = f"{cid} {text} {pt} {pb} {src_tag} {wav_p}"
+                if not all((t in haystack or t.replace(" ", "_") in haystack) for t in tokens):
                     continue
             results.append(self._format_catalog_item(entry))
         results.sort(key=lambda x: (0 if x["is_custom"] else (1 if x["is_modified"] else 2), x["kind"], x["id"]))
         total = len(results)
         sliced = results[max(0, offset) : max(0, offset) + max(1, min(500, limit))]
         return total, sliced
+
+    def list_clip_groups(self, kind: str = "all", group_by: str = "base") -> list[dict[str, Any]]:
+        buckets: dict[str, dict[str, Any]] = {}
+        for entry in self._clip_catalog.values():
+            if kind in ("char", "phrase") and entry["kind"] != kind:
+                continue
+            raw = entry["raw"]
+            if group_by == "tone":
+                raw_key = str(raw.get("pinyin_tone") or "").lower()
+            else:
+                raw_key = str(raw.get("pinyin_base") or "").lower()
+            key = raw_key.split("_")[0] if entry["kind"] == "phrase" and "_" in raw_key else raw_key
+            if not key:
+                continue
+            b = buckets.get(key)
+            if b is None:
+                letter = key[0].upper() if key[0].isalpha() else "#"
+                b = {"key": key, "letter": letter, "total": 0, "modified": 0}
+                buckets[key] = b
+            b["total"] += 1
+            if entry.get("is_modified", False):
+                b["modified"] += 1
+        return sorted(buckets.values(), key=lambda x: x["key"])
+
+    def pick_random_clip(
+        self,
+        kind: str = "all",
+        modified_only: bool = False,
+        syllable: str = "",
+        q: str = "",
+        exclude_ids: set[str] | None = None,
+    ) -> dict[str, Any] | None:
+        _, all_items = self.list_clips(
+            q=q, kind=kind, modified_only=modified_only, syllable=syllable, limit=500, offset=0
+        )
+        if not all_items:
+            return None
+        excl = exclude_ids or set()
+        pool = [it for it in all_items if it["id"] not in excl] or all_items
+        return random.choice(pool)
 
     @classmethod
     def from_voicepack(cls, pack_dir: Path | str) -> "HuoziSynthesizer":
