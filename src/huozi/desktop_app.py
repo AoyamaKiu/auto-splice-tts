@@ -6,9 +6,13 @@ import argparse
 import base64
 import json
 import mimetypes
+import os
 import re
+import shutil
 import socket
+import subprocess
 import sys
+import tempfile
 import threading
 import urllib.parse
 import webbrowser
@@ -800,6 +804,85 @@ class DesktopJsApi:
             return {"ok": False, "error": str(exc)}
 
 
+def _unblock_windows_zone_identifiers() -> None:
+    """Remove :Zone.Identifier ADS on bundled .NET/WebView2 binaries (Windows best-effort)."""
+    if not sys.platform.startswith("win") or not getattr(sys, "frozen", False):
+        return
+    roots: list[Path] = []
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        roots.append(Path(meipass))
+    roots.append(Path(sys.executable).resolve().parent)
+    target_exts = {".dll", ".pyd", ".exe"}
+    for root in roots:
+        for sub in ("pythonnet", "clr_loader", "webview"):
+            sub_dir = root / sub
+            if not sub_dir.is_dir():
+                continue
+            try:
+                for fpath in sub_dir.rglob("*"):
+                    if fpath.is_file() and fpath.suffix.lower() in target_exts:
+                        ads = f"{fpath}:Zone.Identifier"
+                        if os.path.exists(ads):
+                            os.remove(ads)
+            except OSError:
+                pass
+
+
+def _find_chromium_app_browser() -> str | None:
+    """Locate Edge or Chrome executable for standalone --app window fallback."""
+    for cmd_name in ("msedge", "msedge.exe", "chrome", "chrome.exe"):
+        found = shutil.which(cmd_name)
+        if found:
+            return found
+    env_dirs = [
+        os.environ.get("PROGRAMFILES(X86)", ""),
+        os.environ.get("PROGRAMFILES", ""),
+        os.environ.get("LOCALAPPDATA", ""),
+    ]
+    rel_paths = (
+        Path("Microsoft") / "Edge" / "Application" / "msedge.exe",
+        Path("Google") / "Chrome" / "Application" / "chrome.exe",
+    )
+    for base in env_dirs:
+        if not base:
+            continue
+        for rel in rel_paths:
+            cand = Path(base) / rel
+            if cand.is_file():
+                return str(cand)
+    return None
+
+
+def _launch_browser_app_fallback(url: str, server_thread: threading.Thread) -> None:
+    """Fallback to Edge/Chrome --app standalone window, or default system browser."""
+    browser_exe = _find_chromium_app_browser()
+    if browser_exe:
+        profile_dir = Path(tempfile.gettempdir()) / "auto_splice_tts_app_profile"
+        try:
+            profile_dir.mkdir(parents=True, exist_ok=True)
+            proc = subprocess.Popen(
+                [
+                    browser_exe,
+                    f"--app={url}",
+                    "--window-size=1060,760",
+                    f"--user-data-dir={profile_dir}",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            print(f"auto-splice-tts opened via standalone browser app: {browser_exe}", flush=True)
+            proc.wait()
+            return
+        except Exception as exc:
+            print(f"Standalone browser app fallback failed ({exc}), opening default browser...", file=sys.stderr, flush=True)
+    webbrowser.open(url)
+    try:
+        server_thread.join()
+    except KeyboardInterrupt:
+        pass
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Huozi TTS Desktop App & Local REST API.")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
@@ -817,7 +900,7 @@ def main() -> None:
     url = f"http://{args.host}:{server.bound_port}/"
 
     if args.headless:
-        print(f"Huozi TTS API listening on {url} (active_pack={manager.active_id}, packs={len(manager.list_packs())})", flush=True)
+        print(f"auto-splice-tts API listening on {url} (active_pack={manager.active_id}, packs={len(manager.list_packs())})", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
@@ -828,7 +911,7 @@ def main() -> None:
 
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
-    print(f"Huozi TTS running at {url} (active_pack={manager.active_id}, packs={len(manager.list_packs())})", flush=True)
+    print(f"auto-splice-tts running at {url} (active_pack={manager.active_id}, packs={len(manager.list_packs())})", flush=True)
 
     if args.browser:
         webbrowser.open(url)
@@ -842,24 +925,53 @@ def main() -> None:
         return
 
     try:
-        import webview
-
+        _unblock_windows_zone_identifiers()
+        pywebview_failed = False
         try:
-            webview.settings["ALLOW_DOWNLOADS"] = True
-        except Exception:
-            pass
+            import webview
 
-        js_api = DesktopJsApi(manager=manager, patch_manager=patch_manager)
-        window = webview.create_window(
-            "auto-splice-tts · 自动切片活字印刷 TTS",
-            url,
-            width=1060,
-            height=760,
-            min_size=(800, 600),
-            js_api=js_api,
-        )
-        js_api.attach_window(window)
-        webview.start()
+            try:
+                webview.settings["ALLOW_DOWNLOADS"] = True
+            except Exception:
+                pass
+
+            js_api = DesktopJsApi(manager=manager, patch_manager=patch_manager)
+            window = webview.create_window(
+                "auto-splice-tts · 自动切片活字印刷 TTS",
+                url,
+                width=1060,
+                height=760,
+                min_size=(800, 600),
+                js_api=js_api,
+            )
+            js_api.attach_window(window)
+            try:
+                webview.start()
+            except Exception as start_exc:
+                # pywebview's winforms->coreclr fallback can fail because pythonnet caches _RUNTIME=NetFx
+                print(
+                    f"PyWebView start failed ({start_exc}); resetting pythonnet runtime cache and falling back...",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                try:
+                    import pythonnet
+
+                    if hasattr(pythonnet, "_RUNTIME"):
+                        pythonnet._RUNTIME = None
+                except Exception:
+                    pass
+                pywebview_failed = True
+        except Exception as exc:
+            print(
+                f"PyWebView unavailable ({exc}); falling back to standalone browser window...",
+                file=sys.stderr,
+                flush=True,
+            )
+            pywebview_failed = True
+
+        if pywebview_failed:
+            _launch_browser_app_fallback(url, server_thread)
     finally:
         server.shutdown()
         server.server_close()

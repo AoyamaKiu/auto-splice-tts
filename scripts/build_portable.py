@@ -133,6 +133,39 @@ def build_pyinstaller_cmd(
     return cmd
 
 
+DOTNET_CONFIG_XML = """<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <runtime>
+    <loadFromRemoteSources enabled="true" />
+  </runtime>
+</configuration>
+"""
+
+
+def _reset_bundle_integrity(bundle_dir: Path) -> None:
+    """Strip inherited Low Mandatory Level ACL on Windows (best-effort)."""
+    if not sys.platform.startswith("win"):
+        return
+    try:
+        proc = subprocess.run(
+            ["icacls", str(bundle_dir), "/setintegritylevel", "(OI)(CI)M", "/T", "/Q"],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode == 0:
+            print(f"Integrity level reset to Medium: {bundle_dir}")
+        else:
+            print(
+                f"Note: could not raise integrity level automatically (rc={proc.returncode}). "
+                f"If the parent directory has Low Mandatory Level, run in a normal PowerShell:\n"
+                f'  icacls "{bundle_dir}" /setintegritylevel "(OI)(CI)M" /T\n'
+                f"Or build outside the low-integrity folder with --dist-dir.",
+                file=sys.stderr,
+            )
+    except Exception as exc:
+        print(f"Note: skipped icacls integrity reset ({exc})", file=sys.stderr)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build Huozi TTS Windows portable package via PyInstaller.")
     parser.add_argument("--dist-dir", type=Path, default=DEFAULT_DIST_DIR, help="Output dist directory.")
@@ -152,6 +185,8 @@ def main() -> None:
         print("Post-build actions:")
         print(f"  1. Create empty directory: {bundle_dir / 'voicepacks'}")
         print(f"  2. Write startup guide:    {bundle_dir / 'README.txt'}")
+        print(f"  3. Write .NET config:      {bundle_dir / f'{APP_NAME}.exe.config'}")
+        print(f"  4. Reset integrity level:  icacls \"{bundle_dir}\" /setintegritylevel \"(OI)(CI)M\" /T /Q")
         return
 
     check_required_modules()
@@ -170,10 +205,14 @@ def main() -> None:
     vp_dir.mkdir(parents=True, exist_ok=True)
     readme_path = bundle_dir / "README.txt"
     readme_path.write_text(README_TEXT, encoding="utf-8")
+    config_path = bundle_dir / f"{APP_NAME}.exe.config"
+    config_path.write_text(DOTNET_CONFIG_XML, encoding="utf-8")
+    _reset_bundle_integrity(bundle_dir)
 
     print(f"Portable build ready: {bundle_dir}")
     print(f"Empty voicepacks dir: {vp_dir}")
     print(f"Startup guide:        {readme_path}")
+    print(f".NET remote config:   {config_path}")
 
 
 if __name__ == "__main__":
