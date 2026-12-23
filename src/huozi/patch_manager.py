@@ -383,6 +383,110 @@ class PatchManager:
                     pass
             return self.save_patch(pack_id, pack_path, patch)
 
+    def save_spliced_clip(
+        self,
+        pack_id: str,
+        pack_path: Path,
+        pinyin_tone: str,
+        text: str,
+        audio_mono_44k: np.ndarray,
+        sr: int,
+        recipe_segments: list[dict[str, Any]],
+        weight_boost: float = 0.25,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Persist a multi-slot spliced syllable as a custom clip (replacing in-place by fixed ID)."""
+        from .runtime_utils import normalize_tonal_pinyin
+
+        pt, pb = normalize_tonal_pinyin(pinyin_tone)
+        if not pb:
+            raise ValueError(f"无效的带调拼音：{pinyin_tone!r}")
+        clean_text = (text or "").strip() or pt
+        clip_id = f"spliced_{pt}"
+        audio_rel = f"clips/{clip_id}.ogg"
+
+        mono = np.asarray(audio_mono_44k, dtype=np.float32)
+        if mono.ndim > 1:
+            mono = mono.mean(axis=1)
+        if int(sr) != TARGET_SAMPLE_RATE and len(mono) > 0:
+            mono = _resample_linear(mono, int(sr), TARGET_SAMPLE_RATE)
+            out_sr = TARGET_SAMPLE_RATE
+        else:
+            out_sr = int(sr) if sr > 0 else TARGET_SAMPLE_RATE
+        if len(mono) == 0:
+            raise ValueError("拼装结果音频为空，无法保存。")
+
+        dur_ms = round(len(mono) / float(out_sr) * 1000.0, 2)
+        sanitized_recipe: list[dict[str, Any]] = []
+        for seg in recipe_segments or []:
+            if not isinstance(seg, dict) or not seg.get("clip_id"):
+                continue
+            sanitized_recipe.append(
+                {
+                    "slot": str(seg.get("slot") or "").strip().lower(),
+                    "clip_id": str(seg["clip_id"]),
+                    "start_ms": round(max(0.0, float(seg.get("start_ms", 0.0))), 2),
+                    "end_ms": round(max(0.0, float(seg.get("end_ms", 0.0))), 2),
+                    "gain": round(max(0.1, min(2.0, float(seg.get("gain", 1.0)))), 3),
+                    "crossfade_ms": round(max(0.0, min(30.0, float(seg.get("crossfade_ms", 10.0)))), 2),
+                    "text": str(seg.get("text") or ""),
+                    "pinyin_tone": str(seg.get("pinyin_tone") or ""),
+                }
+            )
+
+        with self._lock:
+            pdir = self.get_patch_dir(pack_path)
+            clips_dir = pdir / "clips"
+            clips_dir.mkdir(parents=True, exist_ok=True)
+            out_ogg = clips_dir / f"{clip_id}.ogg"
+            sf.write(str(out_ogg), mono, out_sr, format="OGG", subtype="VORBIS")
+
+            patch = self.load_patch(pack_id, pack_path)
+            entry: dict[str, Any] = {
+                "id": clip_id,
+                "kind": "char",
+                "text": clean_text,
+                "pinyin_tone": pt,
+                "pinyin_seq": [pt],
+                "audio_rel": audio_rel,
+                "start_ms": 0.0,
+                "end_ms": dur_ms,
+                "weight_boost": clamp_weight_boost(weight_boost),
+                "disabled": False,
+                "is_spliced": True,
+                "splice_recipe": sanitized_recipe,
+                "created_at": _now_iso(),
+            }
+            existing_idx = next(
+                (i for i, c in enumerate(patch["custom_clips"]) if c.get("id") == clip_id),
+                None,
+            )
+            if existing_idx is not None:
+                patch["custom_clips"][existing_idx] = entry
+            else:
+                patch["custom_clips"].append(entry)
+            self.save_patch(pack_id, pack_path, patch)
+            return patch, entry
+
+    def get_spliced_recipes(self, pack_path: Path) -> dict[str, dict[str, Any]]:
+        """Return {pinyin_tone: clip_record} for all saved multi-slot spliced clips."""
+        pfile = self._patch_json_path(pack_path)
+        if not pfile.exists():
+            return {}
+        try:
+            raw = json.loads(pfile.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+        out: dict[str, dict[str, Any]] = {}
+        for entry in raw.get("custom_clips") or []:
+            if not isinstance(entry, dict):
+                continue
+            cid = str(entry.get("id") or "")
+            if cid.startswith("spliced_") or entry.get("splice_recipe"):
+                pt = str(entry.get("pinyin_tone") or "").strip().lower()
+                if pt:
+                    out[pt] = entry
+        return out
+
     def get_summary(self, pack_id: str, pack_path: Path) -> dict[str, Any]:
         patch = self.load_patch(pack_id, pack_path)
         trims = patch.get("trims") or {}

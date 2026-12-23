@@ -24,6 +24,7 @@ from .runtime_utils import (
     normalize_phrase_tonal_key,
     normalize_tonal_pinyin,
 )
+from .syllable_splicer import SyllableSplicer
 
 MODAL_CHAR_RELAX_SYLS = frozenset(
     {"a", "o", "e", "ei", "ao", "en", "ya", "wa", "yo", "la", "na", "ba", "ma", "hai", "he", "huo"}
@@ -296,7 +297,19 @@ class HuoziSynthesizer:
         self._base_clip_catalog: dict[str, dict[str, Any]] = {}
         self.reload_feedback()
         self._wav_cache: dict[str, tuple[np.ndarray, int]] = {}
+        self.splicer: SyllableSplicer | None = None
         self._build_base_catalog()
+
+    def _get_splicer(self) -> SyllableSplicer:
+        if self.splicer is None:
+            self.splicer = SyllableSplicer(
+                by_pinyin_base=self.by_pinyin_base,
+                blacklist_cids=self.blacklisted_cids,
+                approved_cids=self.approved_cids,
+            )
+        else:
+            self.splicer.update_feedback(self.blacklisted_cids, self.approved_cids)
+        return self.splicer
 
     def _build_base_catalog(self) -> None:
         cat: dict[str, dict[str, Any]] = {}
@@ -335,6 +348,7 @@ class HuoziSynthesizer:
             self.phrase_by_base = self._base_phrase_by_base
             self._clip_catalog = dict(self._base_clip_catalog)
             self.user_patch = {}
+            self.splicer = None
             return
 
         self.user_patch = dict(patch)
@@ -555,6 +569,7 @@ class HuoziSynthesizer:
         self.phrase_by_tone = phrase_by_tone
         self.phrase_by_base = phrase_by_base
         self._clip_catalog = new_catalog
+        self.splicer = None
 
     def _format_catalog_item(self, entry: dict[str, Any]) -> dict[str, Any]:
         raw = entry["raw"]
@@ -811,6 +826,25 @@ class HuoziSynthesizer:
         norm_wav, _, _ = _normalize_slice(mono[s_idx:e_idx], sr)
         return norm_wav, sr
 
+    def _slice_item_raw(self, item: dict[str, Any], is_phrase: bool = False) -> tuple[np.ndarray, int]:
+        """Slice raw mono audio for DSP splicing without edge fade attenuation."""
+        mono, sr = self._load_wav(item["wav_path"])
+        if "start_ms" not in item or "end_ms" not in item:
+            return mono.astype(np.float32, copy=False), sr
+        total_ms = len(mono) / sr * 1000.0
+        item_id = item.get("phrase_id") if is_phrase else item.get("candidate_id")
+        if item_id and item_id in self.custom_trims:
+            slice_start_ms = max(0.0, float(self.custom_trims[item_id]["start_ms"]))
+            slice_end_ms = min(total_ms, float(self.custom_trims[item_id]["end_ms"]))
+        else:
+            slice_start_ms = max(0.0, float(item["start_ms"]))
+            slice_end_ms = min(total_ms, float(item["end_ms"]))
+        s_idx = int(round(slice_start_ms / 1000.0 * sr))
+        e_idx = int(round(slice_end_ms / 1000.0 * sr))
+        if e_idx <= s_idx:
+            return np.zeros(int(0.05 * sr), dtype=np.float32), sr
+        return mono[s_idx:e_idx].astype(np.float32, copy=False), sr
+
     def _pick_candidate_with_meta(
         self,
         pool: list[dict[str, Any]],
@@ -888,6 +922,7 @@ class HuoziSynthesizer:
         phrase_mode: str = "tonal",
         overrides: dict[int | str, int | dict[str, Any]] | None = None,
         fuzzy: bool = True,
+        splice: bool = True,
     ) -> tuple[np.ndarray, int, list[dict[str, Any]], dict[str, Any]]:
         self.reload_blacklist()
         norm_text = _normalize_numbers_preserve_inline(text)
@@ -976,6 +1011,7 @@ class HuoziSynthesizer:
             "exact_char": 0,
             "exact_tone": 0,
             "fallback_base": 0,
+            "fallback_splice": 0,
             "fallback_fuzzy": 0,
             "missing": 0,
         }
@@ -1102,6 +1138,54 @@ class HuoziSynthesizer:
                         pool = p_base
                         match_level = "fallback_base"
 
+                display_py = py_tone if (not forced_single or forced_has_tone) else py_base
+
+                if not pool and splice:
+                    want_tone = (
+                        py_tone[-1]
+                        if (not forced_single or forced_has_tone) and py_tone and py_tone[-1].isdigit()
+                        else None
+                    )
+                    spliced = self._get_splicer().splice(
+                        py_base=py_base,
+                        load_clip_audio=lambda it: self._slice_item_raw(it, is_phrase=False),
+                        target_tone=want_tone,
+                        override_idx=ov_idx,
+                    )
+                    if spliced is not None:
+                        sp_wav, sr, sp_meta = spliced
+                        target_sr = sr
+                        last_cid = sp_meta["init_clip_id"]
+                        segments.append(("audio", sp_wav))
+                        counts["fallback_splice"] += 1
+                        hit_input_chars += 1
+                        trace.append(
+                            {
+                                "token_idx": tok_idx,
+                                "char": ch,
+                                "pinyin_tone": display_py,
+                                "match": "fallback_splice",
+                                "clip_id": sp_meta["init_clip_id"],
+                                "candidate_id": sp_meta["init_clip_id"],
+                                "final_clip_id": sp_meta["final_clip_id"],
+                                "splice_note": sp_meta["splice_note"],
+                                "source_zh": sp_meta["splice_note"],
+                                "source_en": src_en,
+                                "start_ms": 0.0,
+                                "end_ms": sp_meta["duration_ms"],
+                                "duration_ms": sp_meta["duration_ms"],
+                                "expressiveness": sp_meta["expressiveness"],
+                                "pool_size": sp_meta["candidate_count"],
+                                "candidate_count": sp_meta["candidate_count"],
+                                "candidate_idx": sp_meta["candidate_idx"],
+                                "is_phrase": False,
+                                "fuzzy_note": "",
+                                "forced": forced_single,
+                            }
+                        )
+                        pos += 1
+                        continue
+
                 if not pool and fuzzy:
                     for alt_base in _fuzzy_base_candidates(py_base):
                         p_fuzzy = [
@@ -1116,7 +1200,6 @@ class HuoziSynthesizer:
                             break
 
                 counts[match_level] += 1
-                display_py = py_tone if (not forced_single or forced_has_tone) else py_base
                 if not pool:
                     trace.append(
                         {
@@ -1255,6 +1338,7 @@ def main() -> None:
     parser.add_argument("--style", choices=["expressive", "balanced"], default="expressive", help="Selection style.")
     parser.add_argument("--phrase-mode", choices=["tonal", "toneless", "off"], default="tonal", help="Pure-pinyin phrase matching mode.")
     parser.add_argument("--no-random", action="store_true", help="Always pick Top-1 candidate instead of Top-5 rotation.")
+    parser.add_argument("--no-splice", dest="splice", action="store_false", default=True, help="Disable pure-DSP initial+final syllable splicing.")
     parser.add_argument("--no-fuzzy", dest="fuzzy", action="store_false", default=True, help="Disable Shanghai-accent fuzzy fallback.")
     parser.add_argument("--seed", type=int, default=42, help="Random seed for Top-5 rotation.")
     args = parser.parse_args()
@@ -1275,6 +1359,7 @@ def main() -> None:
         style=args.style,
         phrase_mode=args.phrase_mode,
         fuzzy=args.fuzzy,
+        splice=args.splice,
     )
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -1287,8 +1372,9 @@ def main() -> None:
         expr = item.get("expressiveness", 0.0)
         src_info = f" | 原声出处={item['source_zh']}" if item.get("is_phrase") else ""
         en_info = f" | EN={item['source_en']}" if item.get("source_en") else ""
+        sp_info = f" | 拼装:{item['splice_note']}" if item.get("splice_note") else ""
         fz_info = f" | 模糊:{item['fuzzy_note']}" if item.get("fuzzy_note") else ""
-        print(f"  {item['char']} ({item['pinyin_tone']}) -> [{tag}] {cid} ({item['duration_ms']}ms, expr={expr}){src_info}{en_info}{fz_info}")
+        print(f"  {item['char']} ({item['pinyin_tone']}) -> [{tag}] {cid} ({item['duration_ms']}ms, expr={expr}){src_info}{en_info}{sp_info}{fz_info}")
 
     print(
         f"\nSaved: {args.out} | Style: {summary['style']} | PhraseMode: {summary['phrase_mode']} | "

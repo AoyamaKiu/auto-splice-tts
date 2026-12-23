@@ -567,6 +567,7 @@
   .swatch.exact_char { background: #E9F6EE; border-color: #AED9BE; }
   .swatch.exact_tone { background: #ECF3FE; border-color: #B4CEF7; }
   .swatch.fallback_base { background: #FCF6E3; border-color: #E5CE91; }
+  .swatch.fallback_splice { background: #ECFEFF; border-color: #67E8F9; }
   .swatch.fallback_fuzzy { background: #FDF1E8; border-color: #E8C0A3; }
   .swatch.missing { background: #FDECEC; border-color: #E9B3B3; }
 
@@ -616,6 +617,7 @@
   .badge.exact_char { background: #EEF8F2; border-color: #C2E2CE; color: #1B5E3A; }
   .badge.exact_tone { background: #EFF5FF; border-color: #C4D9FA; color: #1E48A3; }
   .badge.fallback_base { background: #FEF8E8; border-color: #ECD79E; color: #7A5200; }
+  .badge.fallback_splice { background: #ECFEFF; border-color: #67E8F9; color: #155E75; }
   .badge.fallback_fuzzy { background: #FFF3EB; border-color: #EFCAB0; color: #8E3D14; }
   .badge.missing { background: #FEF0F0; border-color: #EFC2C2; color: #962626; }
 
@@ -1167,6 +1169,414 @@
     background: var(--surface);
     color: var(--text-secondary);
   }
+
+  /* View 4: Syllable Splice Workshop */
+  .splice-layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr) 260px;
+    gap: 14px;
+    align-items: start;
+  }
+  .splice-side {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .splice-side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .splice-side-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .splice-tone-bar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+  .tone-btn {
+    font-family: var(--sans);
+    font-size: 11.5px;
+    padding: 4px 2px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-secondary);
+    cursor: pointer;
+    text-align: center;
+    position: relative;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+  }
+  .tone-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .tone-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+    font-weight: 500;
+  }
+  .tone-btn.has-saved:not(.active) {
+    background: #ECFEFF;
+    border-color: #67E8F9;
+    color: #155E75;
+  }
+  .tone-btn.has-saved.active::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #FFFFFF;
+  }
+  .splice-syl-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 490px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+  }
+  .splice-syl-row {
+    width: 100%;
+    text-align: left;
+    font-family: var(--sans);
+    background: var(--surface);
+    border: none;
+    border-bottom: 1px solid var(--border);
+    padding: 7px 9px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    transition: background-color 0.1s;
+  }
+  .splice-syl-row:last-child { border-bottom: none; }
+  .splice-syl-row:hover { background: var(--bg); }
+  .splice-syl-row.active {
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .splice-syl-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .splice-syl-name {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .splice-syl-struct {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mini-tag.miss {
+    background: #FEF0F0;
+    border-color: #EFC2C2;
+    color: #962626;
+  }
+  .mini-tag.spliced {
+    background: #ECFEFF;
+    border-color: #67E8F9;
+    color: #155E75;
+  }
+
+  .splice-center {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .splice-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .splice-target-info {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .splice-target-py {
+    font-family: var(--mono);
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .splice-target-parts {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .splice-toolbar-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .splice-slots {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .slot-card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    cursor: pointer;
+    transition: border-color 0.12s, box-shadow 0.12s, background-color 0.12s;
+  }
+  .slot-card:hover { border-color: var(--border-strong); }
+  .slot-card.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .slot-card.is-empty { background: var(--bg); }
+  .slot-card.active.is-empty { background: #F8FAFF; }
+  .slot-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .slot-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .slot-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .slot-active-pill {
+    font-size: 10.5px;
+    line-height: 1.2;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid #C8DCFA;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .slot-source-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .slot-source-label code {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text);
+  }
+  .slot-ops {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .slot-ops .btn-sm {
+    font-size: 11.5px;
+    padding: 3px 7px;
+  }
+  .slot-wave-wrap {
+    width: 100%;
+    height: 58px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    touch-action: none;
+  }
+  .slot-wave-wrap canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+  .slot-empty-hint {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    padding: 4px 0 2px;
+  }
+  .slot-sliders {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+  .slot-slider-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 120px;
+  }
+  .slot-slider-item input[type="range"] {
+    flex: 1;
+    min-width: 60px;
+    accent-color: var(--accent);
+    margin: 0;
+    cursor: pointer;
+  }
+  .slot-readout {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .splice-status-bar {
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    flex-wrap: wrap;
+  }
+  .splice-status-bar.err { color: var(--danger); }
+
+  .splice-src-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 360px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+  }
+  .splice-src-row {
+    width: 100%;
+    padding: 6px 8px;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    text-align: left;
+    font-family: var(--sans);
+    transition: background-color 0.1s;
+  }
+  .splice-src-row:last-child { border-bottom: none; }
+  .splice-src-row:hover { background: var(--bg); }
+  .splice-src-row.active {
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .splice-src-info {
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .splice-src-char {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .splice-src-py {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .splice-src-dur {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .splice-insert-box {
+    border-top: 1px solid var(--border);
+    padding-top: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .splice-selected-info {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .splice-selected-info strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+  .splice-quick-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .splice-quick-grid .btn-sm {
+    font-size: 11px;
+    padding: 4px 2px;
+  }
+
+  @media (max-width: 960px) {
+    .splice-layout {
+      grid-template-columns: 200px minmax(0, 1fr);
+    }
+    .splice-right-panel {
+      grid-column: 1 / -1;
+    }
+    .splice-src-list {
+      max-height: 220px;
+    }
+  }
+  @media (max-width: 720px) {
+    .splice-layout {
+      grid-template-columns: 1fr;
+    }
+    .splice-syl-list {
+      max-height: 200px;
+    }
+  }
 </style>
 </head>
 <body>
@@ -1193,6 +1603,7 @@
   <nav class="tabs-bar" role="tablist" aria-label="功能视图">
     <button type="button" class="tab-btn active" role="tab" data-tab="synth" id="tabSynth">合成</button>
     <button type="button" class="tab-btn" role="tab" data-tab="editor" id="tabEditor">词库微调</button>
+    <button type="button" class="tab-btn" role="tab" data-tab="splice" id="tabSplice">拼装字</button>
     <button type="button" class="tab-btn" role="tab" data-tab="patch" id="tabPatch">
       新增与导出
       <span id="patchTabBadge" class="tab-count num hidden">0</span>
@@ -1238,6 +1649,10 @@
               <option value="expressive" selected>夸张</option>
               <option value="balanced">平稳</option>
             </select>
+          </label>
+          <label class="check-inline">
+            <input type="checkbox" id="spliceCheck" checked>
+            声韵拼装
           </label>
           <label class="check-inline">
             <input type="checkbox" id="fuzzyCheck" checked>
@@ -1314,6 +1729,7 @@
           <span class="legend-item"><i class="swatch exact_char"></i>同字</span>
           <span class="legend-item"><i class="swatch exact_tone"></i>同音</span>
           <span class="legend-item"><i class="swatch fallback_base"></i>无调</span>
+          <span class="legend-item" title="声韵拼装"><i class="swatch fallback_splice"></i>拼装</span>
           <span class="legend-item"><i class="swatch fallback_fuzzy"></i>模糊</span>
           <span class="legend-item"><i class="swatch missing"></i>缺失</span>
         </div>
@@ -1577,6 +1993,90 @@
       </div>
     </section>
   </div>
+
+  <!-- ==================== VIEW 4: SYLLABLE SPLICE WORKSHOP ==================== -->
+  <div id="viewSplice" class="view-panel hidden">
+    <div class="splice-layout">
+      <!-- Left: Target Syllable Index -->
+      <aside class="card splice-side">
+        <div class="splice-side-head">
+          <h2 class="splice-side-title">拼装音节索引</h2>
+          <span id="spSummaryLabel" class="card-sub num"></span>
+        </div>
+        <select id="spFilterSelect" class="input-select" aria-label="音节筛选">
+          <option value="missing" selected>仅看缺失音节</option>
+          <option value="all">全部 412 音节</option>
+          <option value="saved">已保存拼装</option>
+        </select>
+        <input type="text" id="spSylSearch" class="input-text" placeholder="搜索音节（如 kuan / h）">
+        <div id="spToneBar" class="splice-tone-bar" role="group" aria-label="目标声调">
+          <button type="button" class="tone-btn active" data-tone="1">1声</button>
+          <button type="button" class="tone-btn" data-tone="2">2声</button>
+          <button type="button" class="tone-btn" data-tone="3">3声</button>
+          <button type="button" class="tone-btn" data-tone="4">4声</button>
+          <button type="button" class="tone-btn" data-tone="5">轻声</button>
+        </div>
+        <div id="spSylList" class="splice-syl-list">
+          <div class="list-empty">正在加载音节列表…</div>
+        </div>
+      </aside>
+
+      <!-- Center: 4-Slot Splice Workspace -->
+      <section class="card splice-center">
+        <div class="splice-toolbar">
+          <div class="splice-target-info">
+            <span id="spTargetPy" class="splice-target-py">-</span>
+            <span id="spTargetParts" class="splice-target-parts"></span>
+            <span id="spRecipeTag" class="mini-tag spliced hidden">已保存配方</span>
+          </div>
+          <div class="splice-toolbar-btns">
+            <button type="button" id="btnSpAutoRec" class="btn btn-sm" disabled>自动推荐</button>
+            <button type="button" id="btnSpClearSlots" class="btn btn-sm btn-ghost" disabled>清空槽位</button>
+            <button type="button" id="btnSpPreview" class="btn btn-sm" disabled>试听拼装</button>
+            <button type="button" id="btnSpSave" class="btn btn-primary btn-sm" disabled>保存至词库</button>
+          </div>
+        </div>
+
+        <div id="spSlotsWrap" class="splice-slots"></div>
+
+        <div id="spStatusBar" class="splice-status-bar num">
+          <span id="spStatusText">从左侧选择目标音节开始拼装，右侧点击来源切片仅预览不自动替换槽位。</span>
+        </div>
+      </section>
+
+      <!-- Right: Source Clip Index (Explicit Insert Only) -->
+      <aside class="card splice-side splice-right-panel">
+        <div class="splice-side-head">
+          <h2 class="splice-side-title">音节来源索引</h2>
+          <span id="spSrcTotal" class="card-sub num"></span>
+        </div>
+        <div class="search-row">
+          <input type="text" id="spSrcSearch" class="input-text" placeholder="检索字或拼音（如 kuai4 / 快）">
+          <button type="button" id="btnSpSrcSearch" class="btn btn-sm">查</button>
+        </div>
+        <div id="spSrcList" class="splice-src-list">
+          <div class="list-empty">输入字词或拼音搜索来源切片</div>
+        </div>
+        <div class="pager-row">
+          <span id="spSrcPageLabel" class="num">-</span>
+          <div style="display:flex;gap:4px;">
+            <button type="button" id="btnSpSrcPrev" class="btn btn-sm" disabled>上页</button>
+            <button type="button" id="btnSpSrcNext" class="btn btn-sm" disabled>下页</button>
+          </div>
+        </div>
+        <div class="splice-insert-box">
+          <div id="spSelectedSrcLabel" class="splice-selected-info">未选中来源切片</div>
+          <button type="button" id="btnSpInsertActive" class="btn btn-primary btn-sm" style="width:100%;" disabled>插入到当前槽位（声母）</button>
+          <div class="splice-quick-grid">
+            <button type="button" class="btn btn-sm" data-insert-slot="initial" disabled>插声母</button>
+            <button type="button" class="btn btn-sm" data-insert-slot="medial" disabled>插介音</button>
+            <button type="button" class="btn btn-sm" data-insert-slot="vowel" disabled>插元音</button>
+            <button type="button" class="btn btn-sm" data-insert-slot="coda" disabled>插韵尾</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
 </main>
 
 <!-- Hidden audio element for clip / custom auditioning -->
@@ -1599,12 +2099,20 @@
 
   const MAX_HISTORY = 10;
   const CLIP_PAGE_SIZE = 40;
+  const SPLICE_SLOT_KEYS = ["initial", "medial", "vowel", "coda"];
+  const SPLICE_SLOT_META = {
+    initial: { num: "1", title: "辅音 / 声母", short: "声母", optional: false },
+    medial: { num: "2", title: "介音", short: "介音", optional: true },
+    vowel: { num: "3", title: "元音 / 韵母", short: "元音", optional: false },
+    coda: { num: "4", title: "韵尾辅音", short: "韵尾", optional: true }
+  };
   const MATCH_LABELS = {
     phrase_tonal: "词组（带调）",
     phrase_toneless: "词组（无调）",
     exact_char: "同字同调",
     exact_tone: "同音同调",
     fallback_base: "无调兜底",
+    fallback_splice: "声韵拼装",
     fallback_fuzzy: "模糊音兜底",
     missing: "缺失"
   };
@@ -1644,7 +2152,22 @@
     // Custom upload & patch view
     customUpload: null, // { upload_id, filename, duration_ms, peaks, selStart, selEnd }
     patchSummary: null,
-    cusPinyinTimer: null
+    cusPinyinTimer: null,
+    // Syllable splice workshop view
+    spSyllables: [],
+    spSylSummary: { total: 0, missing: 0, saved: 0 },
+    spSelectedSyllable: "",
+    spSelectedTone: 1,
+    spParts: null,
+    spHasSavedRecipe: false,
+    spActiveSlot: "initial",
+    spSlots: { initial: null, medial: null, vowel: null, coda: null },
+    spSrcItems: [],
+    spSrcTotal: 0,
+    spSrcOffset: 0,
+    spSelectedSource: null,
+    spBusy: false,
+    spPreviewUrl: ""
   };
 
   const $ = (id) => document.getElementById(id);
@@ -1661,11 +2184,13 @@
     apiLabel: $("apiLabel"),
     tabSynth: $("tabSynth"),
     tabEditor: $("tabEditor"),
+    tabSplice: $("tabSplice"),
     tabPatch: $("tabPatch"),
     patchTabBadge: $("patchTabBadge"),
     emptyState: $("emptyState"),
     viewSynth: $("viewSynth"),
     viewEditor: $("viewEditor"),
+    viewSplice: $("viewSplice"),
     viewPatch: $("viewPatch"),
     // Synth
     textInput: $("textInput"),
@@ -1673,6 +2198,7 @@
     overrideCount: $("overrideCount"),
     phraseMode: $("phraseMode"),
     styleSelect: $("styleSelect"),
+    spliceCheck: $("spliceCheck"),
     fuzzyCheck: $("fuzzyCheck"),
     btnGenerate: $("btnGenerate"),
     genStatus: $("genStatus"),
@@ -1779,6 +2305,31 @@
     btnImportPatch: $("btnImportPatch"),
     patchFileInput: $("patchFileInput"),
     btnClearAllPatch: $("btnClearAllPatch"),
+    // Splice workshop
+    spSummaryLabel: $("spSummaryLabel"),
+    spFilterSelect: $("spFilterSelect"),
+    spSylSearch: $("spSylSearch"),
+    spToneBar: $("spToneBar"),
+    spSylList: $("spSylList"),
+    spTargetPy: $("spTargetPy"),
+    spTargetParts: $("spTargetParts"),
+    spRecipeTag: $("spRecipeTag"),
+    btnSpAutoRec: $("btnSpAutoRec"),
+    btnSpClearSlots: $("btnSpClearSlots"),
+    btnSpPreview: $("btnSpPreview"),
+    btnSpSave: $("btnSpSave"),
+    spSlotsWrap: $("spSlotsWrap"),
+    spStatusBar: $("spStatusBar"),
+    spStatusText: $("spStatusText"),
+    spSrcTotal: $("spSrcTotal"),
+    spSrcSearch: $("spSrcSearch"),
+    btnSpSrcSearch: $("btnSpSrcSearch"),
+    spSrcList: $("spSrcList"),
+    spSrcPageLabel: $("spSrcPageLabel"),
+    btnSpSrcPrev: $("btnSpSrcPrev"),
+    btnSpSrcNext: $("btnSpSrcNext"),
+    spSelectedSrcLabel: $("spSelectedSrcLabel"),
+    btnSpInsertActive: $("btnSpInsertActive"),
     // Shared
     clipAudioEl: $("clipAudioEl"),
     dropOverlay: $("dropOverlay"),
@@ -2053,8 +2604,8 @@
   /* ==================== TABS ==================== */
   function switchTab(tab) {
     state.activeTab = tab;
-    const map = { synth: el.tabSynth, editor: el.tabEditor, patch: el.tabPatch };
-    const panels = { synth: el.viewSynth, editor: el.viewEditor, patch: el.viewPatch };
+    const map = { synth: el.tabSynth, editor: el.tabEditor, splice: el.tabSplice, patch: el.tabPatch };
+    const panels = { synth: el.viewSynth, editor: el.viewEditor, splice: el.viewSplice, patch: el.viewPatch };
     Object.keys(map).forEach((k) => {
       map[k].classList.toggle("active", k === tab);
       panels[k].classList.toggle("hidden", k !== tab);
@@ -2064,6 +2615,12 @@
     } else if (tab === "editor") {
       if (!state.clipItems.length && state.packs.length) loadClips(0);
       if (state.selectedClip) requestAnimationFrame(() => edTrimmer.draw());
+    } else if (tab === "splice") {
+      if (state.packs.length) {
+        if (!state.spSyllables.length) loadSpliceSyllables();
+        if (!state.spSrcItems.length) loadSpliceSources(0);
+      }
+      requestAnimationFrame(redrawAllSpliceTrimmers);
     } else if (tab === "patch") {
       loadPatchSummary();
       if (state.customUpload) requestAnimationFrame(() => cusTrimmer.draw());
@@ -2072,6 +2629,7 @@
 
   el.tabSynth.addEventListener("click", () => switchTab("synth"));
   el.tabEditor.addEventListener("click", () => switchTab("editor"));
+  el.tabSplice.addEventListener("click", () => switchTab("splice"));
   el.tabPatch.addEventListener("click", () => switchTab("patch"));
 
   /* ==================== HEALTH & VOICEPACKS ==================== */
@@ -2171,9 +2729,22 @@
       state.clipOffset = 0;
       el.editorWorkspace.classList.add("hidden");
       el.editorEmpty.classList.remove("hidden");
+      state.spSyllables = [];
+      state.spSelectedSyllable = "";
+      state.spParts = null;
+      state.spHasSavedRecipe = false;
+      state.spSlots = { initial: null, medial: null, vowel: null, coda: null };
+      state.spSrcItems = [];
+      state.spSelectedSource = null;
+      renderSpliceSlots();
+      renderSpliceInsertBar();
       updatePackBrief();
       await loadPatchSummary();
       if (state.activeTab === "editor") loadClips(0);
+      if (state.activeTab === "splice") {
+        loadSpliceSyllables();
+        loadSpliceSources(0);
+      }
       const pack = state.packs.find((p) => p.id === state.activePackId);
       showToast(`已切换语音包：${pack ? (pack.name || pack.id) : state.activePackId}`);
     } catch (err) {
@@ -2312,6 +2883,7 @@
       style: el.styleSelect.value,
       prefer_char: el.preferCharCheck.checked,
       randomize: el.randomizeCheck.checked,
+      splice: el.spliceCheck.checked,
       fuzzy: el.fuzzyCheck.checked,
       overrides: state.overrides,
       format: el.formatSelect.value
@@ -2558,6 +3130,7 @@
       addItem("原声出处", tok.source_zh);
     }
     if (tok.source_en) addItem("英文词", tok.source_en, true);
+    if (tok.splice_note) addItem("拼装来源", tok.splice_note, true);
     if (tok.fuzzy_note) addItem("模糊规则", tok.fuzzy_note, true);
     if (count > 0) addItem("候选", `${(curCandIdx % count) + 1} / ${count}`, true);
 
@@ -3270,6 +3843,621 @@
     }
   }
 
+  /* ==================== VIEW 4: SYLLABLE SPLICE WORKSHOP ==================== */
+  const spTrimmers = {};
+  const spSlotEls = {};
+
+  function formatPartsText(parts) {
+    if (!parts) return "";
+    const segs = [];
+    if (parts.initial) segs.push(parts.initial);
+    if (parts.medial) segs.push(parts.medial);
+    if (parts.nucleus) segs.push(parts.nucleus);
+    else if (parts.final && !parts.medial && !parts.coda) segs.push(parts.final);
+    if (parts.coda) segs.push(parts.coda);
+    return segs.join(" + ");
+  }
+
+  function normalizeSpliceSlot(raw, slotKey) {
+    if (!raw || raw.enabled === false || !raw.clip_id) return null;
+    const ctxStart = Number(raw.ctx_start_ms ?? raw.start_ms ?? 0);
+    const rawCtxEnd = Number(raw.ctx_end_ms ?? raw.end_ms ?? ctxStart + 100);
+    const ctxEnd = Math.max(ctxStart + 10, rawCtxEnd);
+    const selStart = Math.max(ctxStart, Math.min(ctxEnd - 10, Number(raw.start_ms ?? ctxStart)));
+    const selEnd = Math.max(selStart + 10, Math.min(ctxEnd, Number(raw.end_ms ?? ctxEnd)));
+    const gain = Math.max(0.1, Math.min(1.5, Number(raw.gain ?? 1.0)));
+    const crossfade = Math.max(0, Math.min(25, Number(raw.crossfade_ms ?? (slotKey === "initial" ? 10 : 10))));
+    return {
+      slot: slotKey,
+      clip_id: raw.clip_id,
+      text: raw.text || "",
+      pinyin_tone: raw.pinyin_tone || "",
+      ctxStart,
+      ctxEnd,
+      selStart,
+      selEnd,
+      gain,
+      crossfade_ms: crossfade,
+      peaks: Array.isArray(raw.peaks) ? raw.peaks : []
+    };
+  }
+
+  function setSpliceStatus(msg, isError = false) {
+    el.spStatusText.textContent = msg;
+    el.spStatusBar.classList.toggle("err", Boolean(isError));
+  }
+
+  function buildSpliceSlotCards() {
+    el.spSlotsWrap.innerHTML = "";
+    SPLICE_SLOT_KEYS.forEach((slotKey) => {
+      const meta = SPLICE_SLOT_META[slotKey];
+      const card = document.createElement("div");
+      card.className = "slot-card is-empty";
+      card.dataset.slot = slotKey;
+
+      const head = document.createElement("div");
+      head.className = "slot-head";
+
+      const titleWrap = document.createElement("div");
+      titleWrap.className = "slot-title-wrap";
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "slot-name";
+      nameSpan.textContent = `${meta.num}. ${meta.title}`;
+      const optSpan = document.createElement("span");
+      optSpan.className = "mini-tag";
+      optSpan.textContent = meta.optional ? "可选" : "必选";
+      const activePill = document.createElement("span");
+      activePill.className = "slot-active-pill hidden";
+      activePill.textContent = "当前接收插入";
+      const srcLabel = document.createElement("span");
+      srcLabel.className = "slot-source-label";
+      titleWrap.appendChild(nameSpan);
+      titleWrap.appendChild(optSpan);
+      titleWrap.appendChild(activePill);
+      titleWrap.appendChild(srcLabel);
+
+      const ops = document.createElement("div");
+      ops.className = "slot-ops";
+      const btnPlay = document.createElement("button");
+      btnPlay.type = "button";
+      btnPlay.className = "btn btn-sm btn-ghost";
+      btnPlay.textContent = "试听本段";
+      const btnClear = document.createElement("button");
+      btnClear.type = "button";
+      btnClear.className = "btn btn-sm btn-ghost";
+      btnClear.textContent = meta.optional ? "清空/禁用" : "清空";
+      ops.appendChild(btnPlay);
+      ops.appendChild(btnClear);
+
+      head.appendChild(titleWrap);
+      head.appendChild(ops);
+
+      const emptyHint = document.createElement("div");
+      emptyHint.className = "slot-empty-hint";
+      emptyHint.textContent = "未选择，请在右侧选中来源切片后点击「插入」";
+
+      const waveWrap = document.createElement("div");
+      waveWrap.className = "slot-wave-wrap hidden";
+      const canvas = document.createElement("canvas");
+      waveWrap.appendChild(canvas);
+
+      const sliders = document.createElement("div");
+      sliders.className = "slot-sliders hidden";
+
+      const gainItem = document.createElement("label");
+      gainItem.className = "slot-slider-item";
+      gainItem.appendChild(document.createTextNode("音量"));
+      const gainRange = document.createElement("input");
+      gainRange.type = "range";
+      gainRange.min = "0.1";
+      gainRange.max = "1.5";
+      gainRange.step = "0.05";
+      gainRange.value = "1.0";
+      const gainVal = document.createElement("span");
+      gainVal.className = "slot-readout";
+      gainVal.textContent = "1.00×";
+      gainItem.appendChild(gainRange);
+      gainItem.appendChild(gainVal);
+
+      const cfItem = document.createElement("label");
+      cfItem.className = "slot-slider-item";
+      cfItem.appendChild(document.createTextNode("淡化"));
+      const cfRange = document.createElement("input");
+      cfRange.type = "range";
+      cfRange.min = "0";
+      cfRange.max = "25";
+      cfRange.step = "1";
+      cfRange.value = "10";
+      const cfVal = document.createElement("span");
+      cfVal.className = "slot-readout";
+      cfVal.textContent = "10ms";
+      cfItem.appendChild(cfRange);
+      cfItem.appendChild(cfVal);
+
+      const msReadout = document.createElement("span");
+      msReadout.className = "slot-readout num";
+
+      sliders.appendChild(gainItem);
+      sliders.appendChild(cfItem);
+      sliders.appendChild(msReadout);
+
+      card.appendChild(head);
+      card.appendChild(emptyHint);
+      card.appendChild(waveWrap);
+      card.appendChild(sliders);
+      el.spSlotsWrap.appendChild(card);
+
+      spSlotEls[slotKey] = {
+        card, optSpan, activePill, srcLabel, btnPlay, btnClear,
+        emptyHint, waveWrap, canvas, sliders, gainRange, gainVal, cfRange, cfVal, msReadout
+      };
+
+      card.addEventListener("click", () => {
+        if (state.spActiveSlot !== slotKey) {
+          state.spActiveSlot = slotKey;
+          renderSpliceSlotActivation();
+          renderSpliceInsertBar();
+        }
+      });
+
+      btnPlay.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const sd = state.spSlots[slotKey];
+        if (!sd) return;
+        const s = Math.round(sd.selStart);
+        const end = Math.round(sd.selEnd);
+        playClipAudio(`/api/clips/${encodeURIComponent(sd.clip_id)}/audio?start_ms=${s}&end_ms=${end}&fade_out=1`);
+      });
+
+      btnClear.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.spSlots[slotKey] = null;
+        renderSpliceSlots();
+      });
+
+      gainRange.addEventListener("input", () => {
+        const sd = state.spSlots[slotKey];
+        const v = Number(gainRange.value);
+        gainVal.textContent = `${v.toFixed(2)}×`;
+        if (sd) sd.gain = v;
+      });
+      cfRange.addEventListener("input", () => {
+        const sd = state.spSlots[slotKey];
+        const v = Number(cfRange.value);
+        cfVal.textContent = `${Math.round(v)}ms`;
+        if (sd) sd.crossfade_ms = v;
+      });
+
+      spTrimmers[slotKey] = createWaveformTrimmer(
+        waveWrap,
+        canvas,
+        () => state.spSlots[slotKey] || { ctxStart: 0, ctxEnd: 100, selStart: 0, selEnd: 100, peaks: [] },
+        (s, end) => {
+          const sd = state.spSlots[slotKey];
+          if (!sd) return;
+          sd.selStart = s;
+          sd.selEnd = end;
+          updateSlotMsReadout(slotKey);
+        }
+      );
+    });
+  }
+
+  function updateSlotMsReadout(slotKey) {
+    const sd = state.spSlots[slotKey];
+    const refs = spSlotEls[slotKey];
+    if (!refs || !sd) return;
+    const dur = Math.max(0, Math.round(sd.selEnd - sd.selStart));
+    refs.msReadout.textContent = `${Math.round(sd.selStart)}–${Math.round(sd.selEnd)}ms (${dur}ms)`;
+  }
+
+  function redrawAllSpliceTrimmers() {
+    SPLICE_SLOT_KEYS.forEach((slotKey) => {
+      if (state.spSlots[slotKey] && spTrimmers[slotKey]) {
+        spTrimmers[slotKey].draw();
+      }
+    });
+  }
+
+  function renderSpliceSlotActivation() {
+    SPLICE_SLOT_KEYS.forEach((slotKey) => {
+      const refs = spSlotEls[slotKey];
+      if (!refs) return;
+      const isActive = state.spActiveSlot === slotKey;
+      refs.card.classList.toggle("active", isActive);
+      refs.activePill.classList.toggle("hidden", !isActive);
+    });
+  }
+
+  function collectSpliceSegments() {
+    const segs = [];
+    SPLICE_SLOT_KEYS.forEach((slotKey) => {
+      const sd = state.spSlots[slotKey];
+      if (!sd || !sd.clip_id) return;
+      segs.push({
+        slot: slotKey,
+        clip_id: sd.clip_id,
+        start_ms: Number(sd.selStart),
+        end_ms: Number(sd.selEnd),
+        gain: Number(sd.gain),
+        crossfade_ms: Number(sd.crossfade_ms)
+      });
+    });
+    return segs;
+  }
+
+  function renderSpliceSlots() {
+    const parts = state.spParts || {};
+    const targetPy = state.spSelectedSyllable ? `${state.spSelectedSyllable}${state.spSelectedTone}` : "-";
+    el.spTargetPy.textContent = targetPy;
+    el.spTargetParts.textContent = parts ? formatPartsText(parts) : "";
+    el.spRecipeTag.classList.toggle("hidden", !state.spHasSavedRecipe);
+
+    SPLICE_SLOT_KEYS.forEach((slotKey) => {
+      const refs = spSlotEls[slotKey];
+      const sd = state.spSlots[slotKey];
+      if (!refs) return;
+
+      if (slotKey === "medial") {
+        refs.optSpan.textContent = parts.has_medial && parts.medial ? `含 ${parts.medial}` : "可选";
+      } else if (slotKey === "coda") {
+        refs.optSpan.textContent = parts.has_coda && parts.coda ? `含 ${parts.coda}` : "可选";
+      } else {
+        refs.optSpan.textContent = "必选";
+      }
+
+      const empty = !sd;
+      refs.card.classList.toggle("is-empty", empty);
+      refs.emptyHint.classList.toggle("hidden", !empty);
+      refs.waveWrap.classList.toggle("hidden", empty);
+      refs.sliders.classList.toggle("hidden", empty);
+      refs.btnPlay.disabled = empty;
+      refs.btnClear.disabled = empty;
+
+      if (empty) {
+        refs.srcLabel.textContent = "";
+      } else {
+        refs.srcLabel.innerHTML = "";
+        const txt = document.createTextNode(`${sd.text || sd.clip_id} `);
+        const code = document.createElement("code");
+        code.textContent = sd.pinyin_tone || "";
+        refs.srcLabel.appendChild(txt);
+        refs.srcLabel.appendChild(code);
+
+        refs.gainRange.value = String(sd.gain);
+        refs.gainVal.textContent = `${Number(sd.gain).toFixed(2)}×`;
+        refs.cfRange.value = String(Math.round(sd.crossfade_ms));
+        refs.cfVal.textContent = `${Math.round(sd.crossfade_ms)}ms`;
+        updateSlotMsReadout(slotKey);
+      }
+    });
+
+    renderSpliceSlotActivation();
+    const hasTarget = Boolean(state.spSelectedSyllable);
+    const hasSegs = collectSpliceSegments().length > 0;
+    el.btnSpAutoRec.disabled = state.spBusy || !hasTarget;
+    el.btnSpClearSlots.disabled = state.spBusy || !hasSegs;
+    el.btnSpPreview.disabled = state.spBusy || !hasTarget || !hasSegs;
+    el.btnSpSave.disabled = state.spBusy || !hasTarget || !hasSegs;
+
+    if (state.activeTab === "splice") {
+      requestAnimationFrame(redrawAllSpliceTrimmers);
+    }
+  }
+
+  function renderSpliceToneBar() {
+    const curItem = state.spSyllables.find((x) => x.syllable === state.spSelectedSyllable);
+    const savedSet = new Set(
+      curItem && Array.isArray(curItem.saved_tones)
+        ? curItem.saved_tones.map((t) => String(t))
+        : []
+    );
+    el.spToneBar.querySelectorAll(".tone-btn").forEach((btn) => {
+      const t = Number(btn.dataset.tone);
+      const isActive = t === state.spSelectedTone;
+      const isSaved = savedSet.has(String(t)) || savedSet.has(`${state.spSelectedSyllable}${t}`);
+      btn.classList.toggle("active", isActive);
+      btn.classList.toggle("has-saved", isSaved);
+    });
+  }
+
+  function renderSpliceSyllables() {
+    el.spSylList.innerHTML = "";
+    const sum = state.spSylSummary || {};
+    el.spSummaryLabel.textContent = `缺 ${sum.missing ?? 0} / 拼 ${sum.saved ?? 0}`;
+
+    if (!state.spSyllables.length) {
+      el.spSylList.innerHTML = `<div class="list-empty">当前筛选无匹配音节</div>`;
+      return;
+    }
+
+    state.spSyllables.forEach((item) => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = `splice-syl-row${item.syllable === state.spSelectedSyllable ? " active" : ""}`;
+
+      const main = document.createElement("span");
+      main.className = "splice-syl-main";
+      const name = document.createElement("span");
+      name.className = "splice-syl-name";
+      name.textContent = item.syllable;
+      const struct = document.createElement("span");
+      struct.className = "splice-syl-struct";
+      struct.textContent = formatPartsText(item) || item.final || "-";
+      main.appendChild(name);
+      main.appendChild(struct);
+
+      const tags = document.createElement("span");
+      tags.className = "tag-row";
+      const hasSaved = Array.isArray(item.saved_tones) && item.saved_tones.length > 0;
+      if (hasSaved) {
+        const tg = document.createElement("span");
+        tg.className = "mini-tag spliced";
+        tg.textContent = "已拼";
+        tags.appendChild(tg);
+      } else if (item.missing) {
+        const tg = document.createElement("span");
+        tg.className = "mini-tag miss";
+        tg.textContent = "缺";
+        tags.appendChild(tg);
+      }
+
+      row.appendChild(main);
+      row.appendChild(tags);
+      row.addEventListener("click", () => {
+        state.spSelectedSyllable = item.syllable;
+        renderSpliceSyllables();
+        renderSpliceToneBar();
+        loadSpliceRecommend(false);
+      });
+      el.spSylList.appendChild(row);
+    });
+  }
+
+  async function loadSpliceSyllables(keepSelection = true) {
+    const params = new URLSearchParams({
+      filter: el.spFilterSelect.value,
+      q: el.spSylSearch.value.trim()
+    });
+    try {
+      const data = await apiJson(`/api/splice/syllables?${params.toString()}`);
+      state.spSyllables = Array.isArray(data.items) ? data.items : [];
+      state.spSylSummary = data.summary || { total: 0, missing: 0, saved: 0 };
+      if (!keepSelection || !state.spSelectedSyllable) {
+        const first = state.spSyllables[0];
+        if (first) state.spSelectedSyllable = first.syllable;
+      }
+      renderSpliceSyllables();
+      renderSpliceToneBar();
+      if (state.spSelectedSyllable && !state.spParts) {
+        loadSpliceRecommend(false);
+      }
+    } catch (err) {
+      el.spSylList.innerHTML = `<div class="list-empty">加载失败：${err.message}</div>`;
+      setSpliceStatus(`加载音节列表失败：${err.message}`, true);
+    }
+  }
+
+  async function loadSpliceRecommend(forceAuto = false) {
+    if (!state.spSelectedSyllable) return;
+    state.spBusy = true;
+    renderSpliceSlots();
+    setSpliceStatus(forceAuto ? "正在获取系统默认推荐…" : "正在加载音节槽位…");
+    try {
+      const params = new URLSearchParams({
+        syllable: state.spSelectedSyllable,
+        tone: String(state.spSelectedTone),
+        force_auto: forceAuto ? "1" : "0"
+      });
+      const data = await apiJson(`/api/splice/recommend?${params.toString()}`);
+      state.spParts = data.parts || null;
+      state.spHasSavedRecipe = Boolean(data.has_saved_recipe);
+      const slots = data.slots || {};
+      SPLICE_SLOT_KEYS.forEach((k) => {
+        state.spSlots[k] = normalizeSpliceSlot(slots[k], k);
+      });
+      setSpliceStatus(
+        data.has_saved_recipe
+          ? `已还原 ${data.pinyin_tone} 的保存配方，可继续微调或重新保存。`
+          : `已为 ${data.pinyin_tone} 加载推荐槽位，右侧选中来源切片后需显式点击插入。`
+      );
+    } catch (err) {
+      setSpliceStatus(`加载推荐失败：${err.message}`, true);
+      showToast(`加载推荐失败：${err.message}`, true);
+    } finally {
+      state.spBusy = false;
+      renderSpliceSlots();
+    }
+  }
+
+  function renderSpliceInsertBar() {
+    const src = state.spSelectedSource;
+    const activeMeta = SPLICE_SLOT_META[state.spActiveSlot] || SPLICE_SLOT_META.initial;
+    el.btnSpInsertActive.textContent = `插入到当前槽位（${activeMeta.short}）`;
+    if (src) {
+      el.spSelectedSrcLabel.innerHTML = "";
+      el.spSelectedSrcLabel.appendChild(document.createTextNode("已选："));
+      const strong = document.createElement("strong");
+      strong.textContent = `${src.text || "-"} (${clipPinyinText(src) || "-"})`;
+      el.spSelectedSrcLabel.appendChild(strong);
+    } else {
+      el.spSelectedSrcLabel.textContent = "未选中来源切片";
+    }
+    const disabled = !src || state.spBusy;
+    el.btnSpInsertActive.disabled = disabled;
+    document.querySelectorAll("[data-insert-slot]").forEach((btn) => {
+      btn.disabled = disabled;
+    });
+  }
+
+  function renderSpliceSourceList() {
+    el.spSrcList.innerHTML = "";
+    el.spSrcTotal.textContent = state.spSrcTotal ? `${formatNumber(state.spSrcTotal)} 条` : "";
+    const pageStart = state.spSrcTotal ? state.spSrcOffset + 1 : 0;
+    const pageEnd = Math.min(state.spSrcTotal, state.spSrcOffset + CLIP_PAGE_SIZE);
+    el.spSrcPageLabel.textContent = state.spSrcTotal ? `${pageStart}-${pageEnd}` : "-";
+    el.btnSpSrcPrev.disabled = state.spSrcOffset <= 0;
+    el.btnSpSrcNext.disabled = state.spSrcOffset + CLIP_PAGE_SIZE >= state.spSrcTotal;
+
+    if (!state.spSrcItems.length) {
+      el.spSrcList.innerHTML = `<div class="list-empty">没有匹配的单字来源切片</div>`;
+      return;
+    }
+
+    const selId = state.spSelectedSource ? state.spSelectedSource.id : null;
+    state.spSrcItems.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = `splice-src-row${item.id === selId ? " active" : ""}`;
+      row.setAttribute("role", "button");
+      row.tabIndex = 0;
+
+      const info = document.createElement("span");
+      info.className = "splice-src-info";
+      const ch = document.createElement("span");
+      ch.className = "splice-src-char";
+      ch.textContent = item.text || "-";
+      const py = document.createElement("span");
+      py.className = "splice-src-py";
+      py.textContent = clipPinyinText(item) || "";
+      info.appendChild(ch);
+      info.appendChild(py);
+
+      const dur = document.createElement("span");
+      dur.className = "splice-src-dur num";
+      dur.textContent = `${Math.round(Number(item.duration_ms || 0))}ms`;
+
+      const bPlay = document.createElement("button");
+      bPlay.type = "button";
+      bPlay.className = "btn btn-sm btn-ghost";
+      bPlay.style.padding = "2px 6px";
+      bPlay.style.fontSize = "11px";
+      bPlay.textContent = "听";
+      bPlay.addEventListener("click", (e) => {
+        e.stopPropagation();
+        playClipAudio(`/api/clips/${encodeURIComponent(item.id)}/audio?fade_out=1`);
+      });
+
+      const selectOnlyAndPreview = () => {
+        state.spSelectedSource = item;
+        renderSpliceSourceList();
+        renderSpliceInsertBar();
+        playClipAudio(`/api/clips/${encodeURIComponent(item.id)}/audio?fade_out=1`);
+      };
+      row.addEventListener("click", selectOnlyAndPreview);
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectOnlyAndPreview();
+        }
+      });
+
+      row.appendChild(info);
+      row.appendChild(dur);
+      row.appendChild(bPlay);
+      el.spSrcList.appendChild(row);
+    });
+  }
+
+  async function loadSpliceSources(offset = 0) {
+    state.spSrcOffset = Math.max(0, offset);
+    const params = new URLSearchParams({
+      q: el.spSrcSearch.value.trim(),
+      kind: "char",
+      limit: String(CLIP_PAGE_SIZE),
+      offset: String(state.spSrcOffset)
+    });
+    try {
+      const data = await apiJson(`/api/clips?${params.toString()}`);
+      state.spSrcItems = Array.isArray(data.items) ? data.items : [];
+      state.spSrcTotal = Number(data.total || 0);
+      renderSpliceSourceList();
+    } catch (err) {
+      el.spSrcList.innerHTML = `<div class="list-empty">加载失败：${err.message}</div>`;
+    }
+  }
+
+  async function insertSourceIntoSlot(slotKey) {
+    const src = state.spSelectedSource;
+    if (!src || !SPLICE_SLOT_META[slotKey]) return;
+    state.spActiveSlot = slotKey;
+    renderSpliceSlotActivation();
+    renderSpliceInsertBar();
+    setSpliceStatus(`正在读取「${src.text || src.id}」的${SPLICE_SLOT_META[slotKey].short}建议区间…`);
+    try {
+      const params = new URLSearchParams({ clip_id: src.id, slot: slotKey });
+      const info = await apiJson(`/api/splice/slot_info?${params.toString()}`);
+      state.spSlots[slotKey] = normalizeSpliceSlot(info, slotKey);
+      renderSpliceSlots();
+      setSpliceStatus(`已将「${info.text || src.text} (${info.pinyin_tone || clipPinyinText(src)})」插入槽位：${SPLICE_SLOT_META[slotKey].title}`);
+    } catch (err) {
+      setSpliceStatus(`插入失败：${err.message}`, true);
+      showToast(`插入失败：${err.message}`, true);
+    }
+  }
+
+  async function previewSplice() {
+    const segs = collectSpliceSegments();
+    if (!state.spSelectedSyllable || !segs.length) return;
+    const pinyinTone = `${state.spSelectedSyllable}${state.spSelectedTone}`;
+    state.spBusy = true;
+    renderSpliceSlots();
+    renderSpliceInsertBar();
+    setSpliceStatus(`正在实时拼装试听 ${pinyinTone}…`);
+    try {
+      const data = await apiJson("/api/splice/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pinyin_tone: pinyinTone, segments: segs })
+      });
+      const blob = base64ToBlob(data.audio_base64 || "", data.mime || "audio/wav");
+      if (state.spPreviewUrl) URL.revokeObjectURL(state.spPreviewUrl);
+      state.spPreviewUrl = URL.createObjectURL(blob);
+      playClipAudio(state.spPreviewUrl);
+      const dur = Number(data.duration_ms || 0);
+      setSpliceStatus(`试听中：${pinyinTone} · 时长 ${Math.round(dur)} ms · ${segs.length} 段拼接`);
+    } catch (err) {
+      setSpliceStatus(`试听失败：${err.message}`, true);
+      showToast(`试听失败：${err.message}`, true);
+    } finally {
+      state.spBusy = false;
+      renderSpliceSlots();
+      renderSpliceInsertBar();
+    }
+  }
+
+  async function saveSpliceClip() {
+    const segs = collectSpliceSegments();
+    if (!state.spSelectedSyllable || !segs.length) return;
+    const pinyinTone = `${state.spSelectedSyllable}${state.spSelectedTone}`;
+    state.spBusy = true;
+    renderSpliceSlots();
+    renderSpliceInsertBar();
+    setSpliceStatus(`正在保存 ${pinyinTone} 至词库…`);
+    try {
+      await apiJson("/api/splice/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pinyin_tone: pinyinTone,
+          text: pinyinTone,
+          weight_boost: 0.25,
+          segments: segs
+        })
+      });
+      state.spHasSavedRecipe = true;
+      setSpliceStatus(`已保存拼装字 ${pinyinTone} 并热重载合成器，合成时将优先使用。`);
+      showToast(`已保存拼装字：${pinyinTone}`);
+      await Promise.all([loadPatchSummary(), loadSpliceSyllables(true)]);
+    } catch (err) {
+      setSpliceStatus(`保存失败：${err.message}`, true);
+      showToast(`保存失败：${err.message}`, true);
+    } finally {
+      state.spBusy = false;
+      renderSpliceSlots();
+      renderSpliceInsertBar();
+    }
+  }
+
   /* ==================== EVENT LISTENERS ==================== */
   el.packSelect.addEventListener("change", () => selectPack(el.packSelect.value));
   el.btnImport.addEventListener("click", () => el.packFileInput.click());
@@ -3311,6 +4499,10 @@
     }
   });
   el.phraseMode.addEventListener("change", () => {
+    resetOverrides(false);
+    renderBadges();
+  });
+  el.spliceCheck.addEventListener("change", () => {
     resetOverrides(false);
     renderBadges();
   });
@@ -3540,6 +4732,44 @@
   });
   el.btnClearAllPatch.addEventListener("click", clearAllPatches);
 
+  // Splice workshop listeners
+  el.spFilterSelect.addEventListener("change", () => loadSpliceSyllables(true));
+  let spSylSearchTimer = null;
+  el.spSylSearch.addEventListener("input", () => {
+    clearTimeout(spSylSearchTimer);
+    spSylSearchTimer = setTimeout(() => loadSpliceSyllables(true), 180);
+  });
+  el.spToneBar.querySelectorAll(".tone-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.spSelectedTone = Number(btn.dataset.tone) || 1;
+      renderSpliceToneBar();
+      if (state.spSelectedSyllable) loadSpliceRecommend(false);
+    });
+  });
+  el.btnSpAutoRec.addEventListener("click", () => loadSpliceRecommend(true));
+  el.btnSpClearSlots.addEventListener("click", () => {
+    SPLICE_SLOT_KEYS.forEach((k) => { state.spSlots[k] = null; });
+    state.spHasSavedRecipe = false;
+    renderSpliceSlots();
+    setSpliceStatus("已清空全部槽位。");
+  });
+  el.btnSpPreview.addEventListener("click", previewSplice);
+  el.btnSpSave.addEventListener("click", saveSpliceClip);
+
+  el.btnSpSrcSearch.addEventListener("click", () => loadSpliceSources(0));
+  el.spSrcSearch.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      loadSpliceSources(0);
+    }
+  });
+  el.btnSpSrcPrev.addEventListener("click", () => loadSpliceSources(state.spSrcOffset - CLIP_PAGE_SIZE));
+  el.btnSpSrcNext.addEventListener("click", () => loadSpliceSources(state.spSrcOffset + CLIP_PAGE_SIZE));
+  el.btnSpInsertActive.addEventListener("click", () => insertSourceIntoSlot(state.spActiveSlot));
+  document.querySelectorAll("[data-insert-slot]").forEach((btn) => {
+    btn.addEventListener("click", () => insertSourceIntoSlot(btn.dataset.insertSlot));
+  });
+
   // Global drag & drop router
   const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
   window.addEventListener("dragenter", (e) => {
@@ -3588,12 +4818,17 @@
       drawWaveform();
     } else if (state.activeTab === "editor" && state.selectedClip) {
       edTrimmer.draw();
+    } else if (state.activeTab === "splice") {
+      redrawAllSpliceTrimmers();
     } else if (state.activeTab === "patch" && state.customUpload) {
       cusTrimmer.draw();
     }
   });
 
   /* Init */
+  buildSpliceSlotCards();
+  renderSpliceSlots();
+  renderSpliceInsertBar();
   updateOverrideHint();
   Promise.all([loadHealth(), loadVoicepacks()]);
 })();

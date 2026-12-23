@@ -221,6 +221,7 @@ def build_voicepack(
     blacklist = _load_json(bank_dir / "blacklist.json", default={}) or {}
     approved = _load_json(bank_dir / "approved.json", default={}) or {}
     custom_trims = _load_json(bank_dir / "custom_trims.json", default={}) or {}
+    community_overrides = _load_json(bank_dir / "community_overrides.json", default={}) or {}
 
     blacklist_cids = set(blacklist.get("candidate_ids", []))
     blacklist_pids = set(blacklist.get("phrase_ids", []))
@@ -245,6 +246,104 @@ def build_voicepack(
         ogg_root=ogg_root,
         referenced_files=referenced_files,
     )
+
+    # Apply community_overrides.json weight_boost (best-effort)
+    if isinstance(community_overrides, dict) and community_overrides:
+        for section in ("by_char_tone", "by_pinyin_tone", "by_pinyin_base"):
+            for items in tonal_out.get(section, {}).values():
+                for item in items:
+                    cid = item.get("candidate_id", "")
+                    ov = community_overrides.get(cid)
+                    if isinstance(ov, dict) and ov.get("weight_boost") is not None:
+                        wb = float(ov["weight_boost"])
+                        if abs(wb) > 1e-6:
+                            item["expressiveness"] = round(float(item.get("expressiveness", 0.5)) + wb, 4)
+
+    # Merge community_merge_*.json custom/spliced clips (latest wins by id)
+    merged_custom_by_id: dict[str, dict[str, Any]] = {}
+    for mf in sorted(bank_dir.glob("community_merge_*.json"), key=lambda p: p.stat().st_mtime):
+        mdata = _load_json(mf, default={}) or {}
+        for clip in mdata.get("custom_clips", []):
+            cid = str(clip.get("id") or "").strip()
+            if cid:
+                merged_custom_by_id[cid] = clip
+
+    injected_chars = 0
+    injected_phrases = 0
+    for cid, clip in merged_custom_by_id.items():
+        if cid in blacklist_cids or cid in blacklist_pids:
+            continue
+        ogg_raw = clip.get("merged_ogg_path") or ""
+        if not ogg_raw or not Path(ogg_raw).exists():
+            continue
+        src_path, rel_path = _rel_ogg_path(ogg_raw, ogg_root)
+        referenced_files.setdefault(rel_path, src_path)
+
+        kind = str(clip.get("kind") or "char")
+        start_ms = round(float(clip.get("start_ms", 0.0)), 2)
+        end_ms = round(float(clip.get("end_ms", 0.0)), 2)
+        dur_ms = round(max(1.0, end_ms - start_ms), 2)
+        wb = float(clip.get("weight_boost", 0.25))
+        pseq = [str(x).strip().lower() for x in (clip.get("pinyin_seq") or []) if str(x).strip()]
+        pt = str(clip.get("pinyin_tone") or (pseq[0] if pseq else "")).strip().lower()
+
+        if kind == "char" and pt:
+            pb = pt[:-1] if pt and pt[-1].isdigit() else pt
+            ch = str(clip.get("text") or pt)
+            entry = {
+                "candidate_id": cid,
+                "char": ch,
+                "pinyin_tone": pt,
+                "pinyin_base": pb,
+                "wav_path": rel_path,
+                "start_ms": start_ms,
+                "end_ms": end_ms,
+                "duration_ms": dur_ms,
+                "score": 0.95,
+                "expressiveness": round(0.80 + wb, 4),
+                "source_tag": "community_spliced" if cid.startswith("spliced_") else "community_custom",
+                "approved": True,
+            }
+            tonal_out["by_pinyin_tone"].setdefault(pt, []).insert(0, entry)
+            tonal_out["by_pinyin_base"].setdefault(pb, []).insert(0, entry)
+            if len(ch) == 1 and "\u4e00" <= ch <= "\u9fff":
+                tonal_out["by_char_tone"].setdefault(f"{ch}_{pt}", []).insert(0, entry)
+            injected_chars += 1
+        elif kind == "phrase" and len(pseq) >= 2:
+            key_tone = "_".join(pseq)
+            key_base = "_".join(p[:-1] if p and p[-1].isdigit() else p for p in pseq)
+            entry = {
+                "phrase_id": cid,
+                "source_zh": str(clip.get("text") or ""),
+                "pinyin_tone": key_tone,
+                "pinyin_base": key_base,
+                "wav_path": rel_path,
+                "start_ms": start_ms,
+                "end_ms": end_ms,
+                "duration_ms": dur_ms,
+                "score": 0.95,
+                "expressiveness": round(0.85 + wb, 4),
+                "rank_score": round(1.15 + wb, 4),
+                "source_tag": "community_custom",
+                "approved": True,
+            }
+            phrase_out["by_pinyin_tone"].setdefault(key_tone, []).insert(0, entry)
+            phrase_out["by_pinyin_base"].setdefault(key_base, []).insert(0, entry)
+            injected_phrases += 1
+
+    if injected_chars or injected_phrases:
+        tonal_summary["unique_candidates"] += injected_chars
+        tonal_summary["tonal_syllables"] = len(tonal_out["by_pinyin_tone"])
+        tonal_summary["base_syllables"] = len(tonal_out["by_pinyin_base"])
+        tonal_out["stats"]["unique_pinyin_tones"] = tonal_summary["tonal_syllables"]
+        tonal_out["stats"]["unique_pinyin_bases"] = tonal_summary["base_syllables"]
+        tonal_out["stats"]["exported_unique_candidates"] = tonal_summary["unique_candidates"]
+        phrase_summary["unique_phrases"] += injected_phrases
+        phrase_summary["tonal_keys"] = len(phrase_out["by_pinyin_tone"])
+        phrase_summary["base_keys"] = len(phrase_out["by_pinyin_base"])
+        phrase_out["stats"]["unique_tonal_keys"] = phrase_summary["tonal_keys"]
+        phrase_out["stats"]["unique_toneless_keys"] = phrase_summary["base_keys"]
+        phrase_out["stats"]["exported_unique_phrases"] = phrase_summary["unique_phrases"]
 
     total_slices = tonal_summary["unique_candidates"] + phrase_summary["unique_phrases"]
     effective_coverage_note = (

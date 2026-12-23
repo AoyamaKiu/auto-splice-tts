@@ -1,6 +1,6 @@
 [project]
 name = "auto-splice-tts"
-version = "1.1.0"
+version = "1.2.0"
 description = "Automatic speech-slicing movable-type Mandarin TTS toolkit with UVR5 preprocessing, forced alignment, desktop UI, open REST API, and community patch workflow."
 readme = "README.md"
 requires-python = ">=3.11"

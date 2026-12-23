@@ -11,20 +11,21 @@
 | 边界裁切 | `trims` | 覆盖切片的起止毫秒点（`start_ms` / `end_ms`） |
 | 拼音与权重覆盖 | `overrides` | 修正 `pinyin_tone`、`pinyin_seq` 或调整 `weight_boost` |
 | 切片禁用 | `overrides.*.disabled` | 将低质量单字或词组标记为禁用，合入时写入黑名单 |
-| 新增自定义语音 | `custom_clips` | 记录新增短语元数据及 `clips/*.ogg` 压缩音频 |
+| 新增自定义与拼装语音 | `custom_clips` | 记录新增短语或「拼装字」工坊制作的 4 槽位拼装音节元数据（含 `splice_recipe` 配方）及 `clips/*.ogg` 压缩音频 |
 
 ## 导出社区补丁
 
 普通用户完成试听校对后，可按以下顺序生成可提交的补丁包：
 
-1. 启动 `Huozi TTS` 桌面端，加载待校对的语音包。
-2. 切换至**词库微调**页签，按需调整切片起止边界、拼音读音、权重或禁用异常切片。
-3. 切换至**新增与导出**页签，可上传合规自录或授权音频并裁切注册为自定义切片。
-4. 单击**导出补丁**，将修改保存为 `.huozi-patch.zip` 压缩包。
+1. 启动 `auto-splice-tts` 桌面端，加载待校对的语音包。
+2. 切换至**词库微调**页签，使用多关键词检索、按音节分类或快捷键（`Space` / `C` / `S` / `D` / `←` `→` / `R`）快速裁切边界、修正拼音与权重或禁用异常切片。
+3. 切换至**拼装字**页签，对缺失音节从右侧音节来源显式插入声母、介音、元音与韵尾，拖拽波形长度并保存至词库。
+4. 切换至**新增与导出**页签，可上传合规自录或授权音频并裁切注册为自定义切片。
+5. 单击**导出修改补丁 (.huozi-patch.zip)**，保存补丁压缩包。
 
-   预期结果：压缩包根目录包含 `patch.json`；若存在新增切片，同时包含 `clips/*.ogg` 音频文件。
+   预期结果：压缩包根目录包含 `patch.json`；若存在新增或拼装切片，同时包含 `clips/*.ogg` 音频文件。
 
-5. 将补丁包附带修改说明提交至仓库 Issue 或 Pull Request。
+6. 将补丁包附带修改说明提交至仓库 Issue 或 Pull Request。
 
 > [!IMPORTANT]
 > 提交新增音频前，须确认相应素材具备合法授权，不含受版权保护的未授权第三方音视频片段。
@@ -57,7 +58,13 @@
 2. 增量合并裁切范围至 `output/huozi_bank/custom_trims.json`。
 3. 增量合并禁用 ID 至 `output/huozi_bank/blacklist.json`（按 `phr_` 前缀区分词组与单字）。
 4. 增量合并拼音与权重覆盖至 `output/huozi_bank/community_overrides.json`。
-5. 将新增音频拷贝至 `work/segments_ogg/COMMUNITY_<tag>/`，并生成 `output/huozi_bank/community_merge_<tag>.json` 合并清单。
+5. 将新增与拼装音频拷贝至 `work/segments_ogg/COMMUNITY_<tag>/`，并生成 `output/huozi_bank/community_merge_<tag>.json` 合并清单。
+
+合入完成后，执行以下命令即可自动读取 `custom_trims.json`、`blacklist.json`、`community_overrides.json` 与 `community_merge_*.json`，生成包含全部社区修改的新版本语音包：
+
+```powershell
+.\.venv\Scripts\python.exe -m src.huozi.pack_voicepack --pack-id zimin_v1.1 --version 1.1.0
+```
 
 ### 合入命令参数
 

@@ -31,10 +31,17 @@ from .patch_manager import (
     decode_audio_to_44k_mono,
     slice_audio_wav_bytes,
 )
-from .synthesize import encode_audio_bytes
+from .syllable_splicer import (
+    decompose_syllable_parts,
+    load_syllable_map,
+    recommend_slots_for_syllable,
+    splice_multi_segments,
+    suggest_slot_window,
+)
+from .synthesize import compute_waveform_envelope, encode_audio_bytes
 from .voicepack_manager import DEFAULT_VOICEPACKS_DIR, VoicepackManager
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 
 
 def _resolve_default_ui_dir() -> Path:
@@ -85,6 +92,7 @@ def _build_openapi_spec(port: int) -> dict[str, Any]:
                                         "style": {"type": "string", "enum": ["expressive", "balanced"], "default": "expressive"},
                                         "prefer_char": {"type": "boolean", "default": False},
                                         "randomize": {"type": "boolean", "default": True},
+                                        "splice": {"type": "boolean", "default": True, "description": "Enable four-hu pure-DSP initial+final syllable splicing before fuzzy fallback."},
                                         "fuzzy": {"type": "boolean", "default": True},
                                         "overrides": {"type": "object"},
                                         "format": {"type": "string", "enum": ["wav", "ogg"], "default": "wav"},
@@ -97,7 +105,38 @@ def _build_openapi_spec(port: int) -> dict[str, Any]:
                     "responses": {"200": {"description": "Synthesis JSON response"}},
                 }
             },
-            "/api/synthesize/raw": {"post": {"summary": "Synthesize speech and return raw audio/wav or audio/ogg bytes", "responses": {"200": {"description": "Binary audio stream with X-Duration-Sec header"}}}},
+            "/api/synthesize/raw": {
+                "post": {
+                    "summary": "Synthesize speech and return raw audio/wav or audio/ogg bytes (supports splice=true/false)",
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["text"],
+                                    "properties": {
+                                        "text": {"type": "string"},
+                                        "speed": {"type": "number", "default": 1.0},
+                                        "gap_ms": {"type": "number", "default": 15.0},
+                                        "crossfade_ms": {"type": "number", "default": 12.0},
+                                        "phrase_mode": {"type": "string", "enum": ["tonal", "toneless", "off"], "default": "tonal"},
+                                        "style": {"type": "string", "enum": ["expressive", "balanced"], "default": "expressive"},
+                                        "prefer_char": {"type": "boolean", "default": False},
+                                        "randomize": {"type": "boolean", "default": True},
+                                        "splice": {"type": "boolean", "default": True, "description": "Enable four-hu pure-DSP initial+final syllable splicing before fuzzy fallback."},
+                                        "fuzzy": {"type": "boolean", "default": True},
+                                        "overrides": {"type": "object"},
+                                        "format": {"type": "string", "enum": ["wav", "ogg"], "default": "wav"},
+                                        "seed": {"type": "integer", "nullable": True, "default": 42},
+                                    },
+                                }
+                            }
+                        },
+                    },
+                    "responses": {"200": {"description": "Binary audio stream with X-Duration-Sec header"}},
+                }
+            },
             "/api/clips": {"get": {"summary": "Search/filter clips in active voicepack", "responses": {"200": {"description": "Clip list"}}}},
             "/api/clips/{clip_id}": {"get": {"summary": "Get single clip metadata", "responses": {"200": {"description": "Clip metadata"}}}},
             "/api/clips/{clip_id}/waveform": {"get": {"summary": "Get 240-point waveform envelope around a clip", "responses": {"200": {"description": "Waveform peaks"}}}},
@@ -112,6 +151,81 @@ def _build_openapi_spec(port: int) -> dict[str, Any]:
             "/api/patch/summary": {"get": {"summary": "Get current patch change counts and custom clips", "responses": {"200": {"description": "Patch summary"}}}},
             "/api/patch/export": {"get": {"summary": "Export current user patch as .huozi-patch.zip", "responses": {"200": {"description": "Binary ZIP"}}}},
             "/api/patch/import": {"post": {"summary": "Import and merge a .huozi-patch.zip archive", "responses": {"200": {"description": "Merged patch summary"}}}},
+            "/api/splice/syllables": {
+                "get": {
+                    "summary": "List 412 standard Mandarin syllables with structural decomposition and coverage status",
+                    "parameters": [
+                        {"name": "filter", "in": "query", "schema": {"type": "string", "enum": ["missing", "all", "saved"], "default": "missing"}},
+                        {"name": "q", "in": "query", "schema": {"type": "string", "default": ""}},
+                    ],
+                    "responses": {"200": {"description": "Syllable index and summary"}},
+                }
+            },
+            "/api/splice/recommend": {
+                "get": {
+                    "summary": "Get 4-slot default recommendation or saved splice recipe for a syllable and tone",
+                    "parameters": [
+                        {"name": "syllable", "in": "query", "required": True, "schema": {"type": "string"}},
+                        {"name": "tone", "in": "query", "schema": {"type": "string", "default": "1"}},
+                        {"name": "force_auto", "in": "query", "schema": {"type": "integer", "enum": [0, 1], "default": 0}},
+                    ],
+                    "responses": {"200": {"description": "4-slot waveform metadata"}},
+                }
+            },
+            "/api/splice/slot_info": {
+                "get": {
+                    "summary": "Compute slot context window, suggested trim selection, and 180-point peaks for a clip",
+                    "parameters": [
+                        {"name": "clip_id", "in": "query", "required": True, "schema": {"type": "string"}},
+                        {"name": "slot", "in": "query", "schema": {"type": "string", "enum": ["initial", "medial", "vowel", "coda"], "default": "vowel"}},
+                    ],
+                    "responses": {"200": {"description": "Slot info"}},
+                }
+            },
+            "/api/splice/preview": {
+                "post": {
+                    "summary": "Render 1-4 trimmed slot segments into preview WAV",
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["segments"],
+                                    "properties": {
+                                        "pinyin_tone": {"type": "string"},
+                                        "segments": {"type": "array", "items": {"type": "object"}},
+                                    },
+                                }
+                            }
+                        },
+                    },
+                    "responses": {"200": {"description": "Preview WAV base64 and waveform"}},
+                }
+            },
+            "/api/splice/save": {
+                "post": {
+                    "summary": "Render and persist 1-4 slot segments into .user_patch/clips/spliced_<pinyin_tone>.ogg",
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["pinyin_tone", "segments"],
+                                    "properties": {
+                                        "pinyin_tone": {"type": "string"},
+                                        "text": {"type": "string"},
+                                        "weight_boost": {"type": "number", "default": 0.25},
+                                        "segments": {"type": "array", "items": {"type": "object"}},
+                                    },
+                                }
+                            }
+                        },
+                    },
+                    "responses": {"200": {"description": "Saved custom clip item and patch summary"}},
+                }
+            },
         },
     }
 
@@ -235,6 +349,7 @@ class HuoziRequestHandler(BaseHTTPRequestHandler):
         style = str(params.get("style", "expressive"))
         prefer_char = bool(params.get("prefer_char", False))
         randomize = bool(params.get("randomize", True))
+        splice = bool(params.get("splice", True))
         fuzzy = bool(params.get("fuzzy", True))
         overrides = params.get("overrides") if isinstance(params.get("overrides"), dict) else None
         seed_raw = params.get("seed", 42)
@@ -253,12 +368,72 @@ class HuoziRequestHandler(BaseHTTPRequestHandler):
             phrase_mode=phrase_mode,
             overrides=overrides,
             fuzzy=fuzzy,
+            splice=splice,
         )
         audio_bytes, mime, norm_fmt = encode_audio_bytes(audio, sr, fmt=req_format)
         waveform = list(summary.get("waveform") or [])
         duration_sec = round(float(summary.get("duration_ms", 0.0)) / 1000.0, 4)
         stats = {k: v for k, v in summary.items() if k != "waveform"}
         return audio_bytes, mime, norm_fmt, duration_sec, waveform, trace, stats
+
+    def _build_slot_payload(
+        self,
+        synth: Any,
+        clip_id: str,
+        slot_name: str,
+        override_spec: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        entry = synth.get_clip_entry(clip_id)
+        raw = entry["raw"]
+        mono, sr = synth._load_wav(raw["wav_path"])
+        total_ms = (len(mono) / float(sr) * 1000.0) if sr > 0 else 0.0
+        pt_raw = str(raw.get("pinyin_tone") or "")
+        pb_raw = str(raw.get("pinyin_base") or "")
+        init_guess = ""
+        if pb_raw:
+            init_guess = decompose_syllable_parts(pb_raw)["initial"]
+        ctx_s, ctx_e, sel_s, sel_e = suggest_slot_window(mono, sr, init_guess, slot_name, candidate=raw)
+        gain = 1.0
+        crossfade_ms = 10.0
+        if override_spec:
+            if override_spec.get("start_ms") is not None:
+                sel_s = round(max(0.0, min(total_ms, float(override_spec["start_ms"]))), 2)
+            if override_spec.get("end_ms") is not None:
+                sel_e = round(max(sel_s, min(total_ms, float(override_spec["end_ms"]))), 2)
+            ctx_s = round(max(0.0, min(ctx_s, sel_s - 60.0)), 2)
+            ctx_e = round(min(total_ms, max(ctx_e, sel_e + 60.0)), 2)
+            if override_spec.get("gain") is not None:
+                gain = round(max(0.1, min(2.0, float(override_spec["gain"]))), 3)
+            if override_spec.get("crossfade_ms") is not None:
+                crossfade_ms = round(max(0.0, min(30.0, float(override_spec["crossfade_ms"]))), 2)
+        cs_i = max(0, min(len(mono), int(round(ctx_s / 1000.0 * sr))))
+        ce_i = max(cs_i + 1, min(len(mono), int(round(ctx_e / 1000.0 * sr))))
+        peaks = compute_peaks(mono[cs_i:ce_i], points=180)
+        text = str(raw.get("char") if entry["kind"] == "char" else raw.get("source_zh") or "")
+        return {
+            "slot": slot_name,
+            "enabled": True,
+            "clip_id": clip_id,
+            "text": text,
+            "pinyin_tone": pt_raw,
+            "ctx_start_ms": ctx_s,
+            "ctx_end_ms": ctx_e,
+            "start_ms": sel_s,
+            "end_ms": sel_e,
+            "gain": gain,
+            "crossfade_ms": crossfade_ms,
+            "peaks": peaks,
+        }
+
+    def _render_splice_segments(self, synth: Any, segments: list[dict[str, Any]]) -> tuple[Any, int]:
+        def _loader(spec: dict[str, Any]) -> tuple[Any, int]:
+            cid = str(spec.get("clip_id") or "").strip()
+            if not cid:
+                raise ValueError("槽位片段缺少 clip_id。")
+            entry = synth.get_clip_entry(cid)
+            return synth._load_wav(entry["raw"]["wav_path"])
+
+        return splice_multi_segments(segments, _loader)
 
     def _serve_static(self, req_path: str) -> None:
         rel_str = urllib.parse.unquote(req_path).lstrip("/")
@@ -380,6 +555,132 @@ class HuoziRequestHandler(BaseHTTPRequestHandler):
                 pack_id, pack_path, _ = self._require_active()
                 summary = self.server.patch_manager.get_summary(pack_id, pack_path)
                 self._send_json(200, summary)
+                return
+
+            if path == "/api/splice/syllables":
+                _, pack_path, synth = self._require_active()
+                flt = _qs_str("filter", "missing").strip().lower()
+                q = _qs_str("q", "").strip().lower()
+                smap = load_syllable_map()
+                recipes = self.server.patch_manager.get_spliced_recipes(pack_path)
+                saved_by_base: dict[str, list[str]] = {}
+                for pt_key in sorted(recipes.keys()):
+                    _, pb_key = normalize_tonal_pinyin(pt_key)
+                    if pb_key:
+                        saved_by_base.setdefault(pb_key, []).append(pt_key)
+
+                all_items: list[dict[str, Any]] = []
+                total_cnt = 0
+                missing_cnt = 0
+                saved_cnt = 0
+                for syl in sorted(smap.keys()):
+                    total_cnt += 1
+                    native_pool = [
+                        c for c in synth.by_pinyin_base.get(syl, [])
+                        if c.get("candidate_id") not in synth.blacklisted_cids
+                        and not c.get("is_spliced")
+                        and not str(c.get("candidate_id") or "").startswith("spliced_")
+                    ]
+                    native_count = len(native_pool)
+                    is_missing = native_count == 0
+                    saved_tones = saved_by_base.get(syl, [])
+                    if is_missing:
+                        missing_cnt += 1
+                    if saved_tones:
+                        saved_cnt += 1
+                    if flt == "missing" and not is_missing:
+                        continue
+                    if flt == "saved" and not saved_tones:
+                        continue
+                    parts = decompose_syllable_parts(syl)
+                    if q:
+                        hay = f"{syl} {parts['initial']} {parts['medial']} {parts['nucleus']} {parts['coda']} {parts['final']} {' '.join(saved_tones)}"
+                        if not all(tok in hay for tok in q.split()):
+                            continue
+                    all_items.append(
+                        {
+                            **parts,
+                            "missing": is_missing,
+                            "native_count": native_count,
+                            "saved_tones": saved_tones,
+                        }
+                    )
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "items": all_items,
+                        "summary": {"total": total_cnt, "missing": missing_cnt, "saved": saved_cnt},
+                    },
+                )
+                return
+
+            if path == "/api/splice/recommend":
+                _, pack_path, synth = self._require_active()
+                raw_syl = _qs_str("syllable", "").strip()
+                if not raw_syl:
+                    raise ValueError("Missing 'syllable' query parameter.")
+                tone_str = _qs_str("tone", "1").strip()
+                if tone_str not in ("1", "2", "3", "4", "5"):
+                    tone_str = "1"
+                force_auto = _qs_str("force_auto", "0") in ("1", "true", "True")
+                pt, pb = normalize_tonal_pinyin(f"{raw_syl}{tone_str}" if not raw_syl[-1].isdigit() else raw_syl)
+                parts = decompose_syllable_parts(pb)
+                recipes = self.server.patch_manager.get_spliced_recipes(pack_path)
+                saved_entry = recipes.get(pt)
+                has_saved = bool(saved_entry and saved_entry.get("splice_recipe"))
+                if has_saved and not force_auto:
+                    slots: dict[str, dict[str, Any]] = {
+                        sn: {
+                            "slot": sn,
+                            "enabled": False,
+                            "clip_id": None,
+                            "text": "",
+                            "pinyin_tone": "",
+                            "ctx_start_ms": 0.0,
+                            "ctx_end_ms": 0.0,
+                            "start_ms": 0.0,
+                            "end_ms": 0.0,
+                            "gain": 1.0,
+                            "crossfade_ms": 10.0,
+                            "peaks": [],
+                        }
+                        for sn in ("initial", "medial", "vowel", "coda")
+                    }
+                    for seg in saved_entry.get("splice_recipe") or []:
+                        sn = str(seg.get("slot") or "").strip().lower()
+                        cid = str(seg.get("clip_id") or "").strip()
+                        if sn not in slots or not cid:
+                            continue
+                        try:
+                            slots[sn] = self._build_slot_payload(synth, cid, sn, override_spec=seg)
+                        except KeyError:
+                            continue
+                else:
+                    slots = recommend_slots_for_syllable(synth, pb, tone=pt[-1] if pt and pt[-1].isdigit() else "1")
+                    has_saved = False if force_auto else has_saved
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "pinyin_tone": pt,
+                        "parts": parts,
+                        "has_saved_recipe": has_saved,
+                        "slots": slots,
+                    },
+                )
+                return
+
+            if path == "/api/splice/slot_info":
+                _, _, synth = self._require_active()
+                clip_id = _qs_str("clip_id", "").strip()
+                if not clip_id:
+                    raise ValueError("Missing 'clip_id' query parameter.")
+                slot_name = _qs_str("slot", "vowel").strip().lower()
+                if slot_name not in ("initial", "medial", "vowel", "coda"):
+                    raise ValueError(f"Invalid slot: {slot_name!r}")
+                payload = self._build_slot_payload(synth, clip_id, slot_name)
+                self._send_json(200, {"ok": True, **payload})
                 return
 
             if path == "/api/patch/export":
@@ -653,6 +954,84 @@ class HuoziRequestHandler(BaseHTTPRequestHandler):
                 summary = self.server.patch_manager.import_patch_zip(pack_id, pack_path, zip_bytes)
                 self.server.manager.reload_active_patch()
                 self._send_json(200, {"ok": True, "summary": summary})
+                return
+
+            if path == "/api/splice/preview":
+                body = self._read_json()
+                segments = body.get("segments")
+                if not isinstance(segments, list) or not segments:
+                    raise ValueError("Field 'segments' must be a non-empty array.")
+                _, _, synth = self._require_active()
+                audio, sr = self._render_splice_segments(synth, segments)
+                wav_bytes, mime, _ = encode_audio_bytes(audio, sr, fmt="WAV")
+                dur_ms = round(len(audio) / float(sr) * 1000.0, 2) if sr > 0 else 0.0
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "audio_base64": base64.b64encode(wav_bytes).decode("ascii"),
+                        "mime": mime,
+                        "duration_ms": dur_ms,
+                        "waveform": compute_waveform_envelope(audio, points=100),
+                    },
+                )
+                return
+
+            if path == "/api/splice/save":
+                body = self._read_json()
+                raw_pt = str(body.get("pinyin_tone") or "").strip()
+                if not raw_pt:
+                    raise ValueError("Missing 'pinyin_tone' field.")
+                pt, pb = normalize_tonal_pinyin(raw_pt)
+                if not pb:
+                    raise ValueError(f"Invalid pinyin_tone: {raw_pt!r}")
+                segments = body.get("segments")
+                if not isinstance(segments, list) or not segments:
+                    raise ValueError("Field 'segments' must be a non-empty array.")
+                text = str(body.get("text") or "").strip() or pt
+                weight_boost = float(body.get("weight_boost", 0.25))
+
+                pack_id, pack_path, synth = self._require_active()
+                # Enrich recipe metadata with display text/pinyin_tone for seamless restore
+                enriched_recipe: list[dict[str, Any]] = []
+                for seg in segments:
+                    if not isinstance(seg, dict) or not seg.get("enabled", True):
+                        continue
+                    cid = str(seg.get("clip_id") or "").strip()
+                    if not cid:
+                        continue
+                    entry = synth.get_clip_entry(cid)
+                    raw = entry["raw"]
+                    enriched_recipe.append(
+                        {
+                            "slot": str(seg.get("slot") or "").strip().lower(),
+                            "clip_id": cid,
+                            "start_ms": float(seg.get("start_ms", raw.get("start_ms", 0.0))),
+                            "end_ms": float(seg.get("end_ms", raw.get("end_ms", 0.0))),
+                            "gain": float(seg.get("gain", 1.0)),
+                            "crossfade_ms": float(seg.get("crossfade_ms", 10.0)),
+                            "text": str(raw.get("char") if entry["kind"] == "char" else raw.get("source_zh") or ""),
+                            "pinyin_tone": str(raw.get("pinyin_tone") or ""),
+                        }
+                    )
+                if not enriched_recipe:
+                    raise ValueError("至少需要一个启用的有效槽位片段。")
+
+                audio, sr = self._render_splice_segments(synth, enriched_recipe)
+                patch, created = self.server.patch_manager.save_spliced_clip(
+                    pack_id=pack_id,
+                    pack_path=pack_path,
+                    pinyin_tone=pt,
+                    text=text,
+                    audio_mono_44k=audio,
+                    sr=sr,
+                    recipe_segments=enriched_recipe,
+                    weight_boost=weight_boost,
+                )
+                self.server.manager.reload_active_patch(patch)
+                item = synth.get_clip_info(created["id"])
+                summary = self.server.patch_manager.get_summary(pack_id, pack_path)
+                self._send_json(200, {"ok": True, "item": item, "summary": summary})
                 return
 
             self._send_json(404, {"ok": False, "error": f"Unknown API endpoint: {path}"})
