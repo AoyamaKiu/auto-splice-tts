@@ -8,7 +8,7 @@
 
 - **作者**：青山奇宇（AoyamaKiu）
 - **仓库地址**：`https://github.com/AoyamaKiu/auto-splice-tts`
-- **开源协议**：[MIT + NO CLAUDE License (MITNC-1.0)](https://github.com/the-shop/mitnc)
+- **开源协议**：[MIT + No Capture License (MITNC-1.1)](https://github.com/the-shop/mitnc)
 
 > [!WARNING]
 > **语音素材版权及免责声明**：本仓库仅开源工具程序、桌面端界面与构建工作流，不包含任何受版权保护的第三方音视频素材、干声文件或预制语音包。使用者须自行准备合法授权的素材，并对合成内容与分发行为承担全部法律责任。

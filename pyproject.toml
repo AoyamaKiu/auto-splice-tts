@@ -4,7 +4,7 @@ version = "1.2.0"
 description = "Automatic speech-slicing movable-type Mandarin TTS toolkit with UVR5 preprocessing, forced alignment, desktop UI, open REST API, and community patch workflow."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "LicenseRef-MITNC-1.0" }
+license = { text = "LicenseRef-MITNC-1.1" }
 authors = [
     { name = "青山奇宇 (AoyamaKiu)" },
 ]

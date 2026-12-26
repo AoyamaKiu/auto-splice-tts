@@ -46,7 +46,7 @@ README_TEXT = """auto-splice-tts（自动切片活字印刷 TTS 便携版）
 ==============================================
 
 项目仓库：https://github.com/AoyamaKiu/auto-splice-tts
-开源协议：MIT + NO CLAUDE License (MITNC-1.0)
+开源协议：MIT + No Capture License (MITNC-1.1)
 
 示例语音包获取（外部网盘）：
 https://drive.google.com/drive/folders/1c0ca-MoTuG5wNaFLGGsIJbVykwR9ikhm?usp=sharing
